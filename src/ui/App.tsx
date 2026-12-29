@@ -102,7 +102,7 @@ function Toasts() {
   }, [list[0]?.id]);
   return (
     <div class="toasts" role="status" aria-live="polite">
-      {list.map((t) => <button type="button" class={cx('toast', `toast-${t.kind}`)} key={t.id} onClick={() => dropToast(t.id)}><b>{t.title}</b><span>{t.text}</span></button>)}
+      {list.slice(0, 1).map((t) => <button type="button" class={cx('toast', `toast-${t.kind}`)} key={t.id} onClick={() => dropToast(t.id)}><b>{t.title}</b><span>{t.text}</span></button>)}
     </div>
   );
 }

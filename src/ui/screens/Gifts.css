@@ -1,0 +1,26 @@
+.gifts{background:var(--pink-soft)}
+.gifts-in{display:grid;gap:18px}
+.gifts header p{font-weight:800;margin-top:6px;max-width:56ch}
+.gifts h2{margin-bottom:8px}
+.gifts label{display:block;font-weight:800;margin-bottom:6px}
+.gifts textarea,.gifts input{width:100%;min-height:48px;padding:10px 12px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:700 1rem/1.4 var(--body);resize:vertical;overflow-wrap:anywhere}
+.gifts ::placeholder{color:#6b5a4c;opacity:1}
+.gifts [aria-invalid=true]{border-color:#c9241b}
+.gifts-no{color:#a81c14;font-weight:800;min-height:1.5em;margin:4px 0}
+.gifts-small{font-size:.88rem;line-height:1.4;margin-top:10px}
+.gifts-filter{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.gifts-filter button{min-height:44px;padding:0 14px;border:3px solid transparent;border-radius:22px;background:var(--cream);font:400 .95rem/1 var(--display);cursor:pointer}
+.gifts-filter button[aria-pressed=true]{background:var(--ink);color:var(--cream)}.gifts-filter i{font-style:normal}
+.gifts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.gifts-item{width:100%;height:100%;display:flex;flex-direction:column;border:0;border-radius:12px;overflow:hidden;background:var(--cream);padding:0;cursor:pointer;transition:transform .12s}
+.gifts-item:hover{transform:translateY(-4px) rotate(-1deg)}
+.gifts-item svg{padding:8px 12px 2px}.gifts-item b{flex:1;padding:2px 6px 7px;font:800 .84rem/1.2 var(--body)}
+.gifts-item>span{background:var(--rc);color:var(--rt);min-height:22px;display:grid;place-items:center}
+.gifts-wrap,.gifts-got{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.gifts-wrap form{width:100%;text-align:left}
+.gifts-pic{width:140px}.gifts-unwrap{animation:gifts-pop .6s cubic-bezier(.2,1.7,.4,1)}
+.gifts-got .bubble{background:var(--yellow);margin-top:14px}.gifts-got .bubble path{fill:var(--yellow)}
+.gifts-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:12px}
+@media (min-width:860px) and (min-height:520px){.gifts-in{grid-template-columns:360px 1fr;align-items:start;gap:28px}.gifts header{grid-column:1/-1}.gifts-grid{grid-template-columns:repeat(auto-fill,minmax(126px,1fr))}}
+@keyframes gifts-pop{from{transform:scale(0) rotate(-30deg)}}
+.gifts .modal .btn-cream .btn-face{background:#ffe88a}

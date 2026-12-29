@@ -2,7 +2,7 @@
 import { batch, computed, signal } from '@preact/signals';
 import {
   newGame, parseSave, reduce, rightOdds, pityLimit, popupNow, run, serialise,
-  type Action, type DennisMood, type GameEvent, type GameState, type LineTrigger, type ShelfBoxId, type ShopPopup,
+  type Action, type DennisMood, type GameEvent, type GameState, type LineTrigger, type RunState, type ShelfBoxId, type ShopPopup,
 } from '../core';
 import { ACHIEVEMENTS, LINES, RACCOON_LINES, SETS } from '../content';
 import { audio } from '../audio';
@@ -20,11 +20,13 @@ export const saveProblem = signal<string | null>(null);
 /** Another tab is playing the same save. This one stops writing so nothing is lost. */
 export const otherTab = signal(false);
 
+let lastWrite = '';
 function load(): GameState {
   try {
     const text = localStorage.getItem(KEY);
     if (!text) return newGame();
     const r = parseSave(text);
+    lastWrite = text;
     if (r.ok) return r.state;
     localStorage.setItem(BACKUP, text);
     saveProblem.value = r.reason;
@@ -33,10 +35,12 @@ function load(): GameState {
   }
   return newGame();
 }
-let lastWrite = '';
 function save(s: GameState) {
   if (otherTab.value) return;
   try {
+    // Someone else wrote since we last did: another tab is in charge now.
+    const there = localStorage.getItem(KEY);
+    if (there && there !== lastWrite) { otherTab.value = true; return; }
     lastWrite = serialise(s);
     localStorage.setItem(KEY, lastWrite);
   } catch {
@@ -103,11 +107,13 @@ export function raccoonLine(on: string) {
 
 // ---------------------------------------------------------------- toasts
 let held: Toast[] = [];
+/** Moments that a toast would spoil: a reveal, and the whole of the ending. */
+const busy = (r: RunState) => r.phase === 'loot' || r.phase === 'ending';
 export function toast(kind: Toast['kind'], title: string, text: string) {
   const t = { id: nextId++, kind, title, text };
   const r = run(game.value);
-  if (r.phase === 'loot' && r.revealing) held.push(t);
-  else toasts.value = [...toasts.value, t].slice(-4);
+  if (busy(r)) held.push(t);
+  else toasts.value = [...toasts.value, t].slice(-6);
 }
 export const dropToast = (id: number) => { toasts.value = toasts.value.filter((t) => t.id !== id); };
 function toastsFor(events: GameEvent[]) {
@@ -129,7 +135,7 @@ export function dispatch(action: Action): GameEvent[] {
     if (events.length) lastEvents.value = events;
     toastsFor(events);
     const r = run(state);
-    if (held.length && !(r.phase === 'loot' && r.revealing)) { toasts.value = [...toasts.value, ...held].slice(-4); held = []; }
+    if (held.length && !busy(r)) { toasts.value = [...toasts.value, ...held].slice(-6); held = []; }
     if (action.type === 'settings') audio.setVolumes(state.settings);
   });
   if (action.type !== 'tick') save(state);
