@@ -1,0 +1,35 @@
+/* Idle life for the "Call your mum" drawings. Transform and opacity only.
+   Animated groups never carry their own transform attribute; a wrapper does. */
+.rare-bob, .rare-blink, .rare-sway, .rare-nod, .rare-swing, .rare-steer, .rare-turn, .rare-twinkle, .rare-puff, .rare-pulse, .rare-slide, .rare-drip {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.rare-bob { animation: rare-bob 3.2s ease-in-out infinite; }
+.rare-nod { transform-origin: 50% 100%; animation: rare-nod 3.6s ease-in-out infinite; }
+.rare-sway { transform-origin: 50% 0; animation: rare-sway 2.8s ease-in-out infinite; }
+.rare-swing { transform-origin: 50% 0; animation: rare-swing 2s ease-in-out infinite; }
+.rare-steer { animation: rare-sway 2.8s ease-in-out infinite; }
+.rare-blink { animation: rare-blink 5s linear infinite; }
+.rare-turn { animation: rare-turn 40s linear infinite; }
+.rare-pulse { animation: rare-pulse 2.6s ease-in-out infinite; }
+.rare-twinkle { animation: rare-twinkle 2.4s ease-in-out infinite; }
+.rare-puff { animation: rare-puff 3.6s ease-out infinite; }
+.rare-slide { animation: rare-slide 4s ease-in-out infinite; }
+.rare-drip { transform-origin: 50% 0; animation: rare-drip 3.4s ease-in-out infinite; }
+.rare-late { animation-delay: -1.2s; }
+.rare-later { animation-delay: -2.3s; }
+
+@keyframes rare-bob { 50% { transform: translateY(-2.5px); } }
+@keyframes rare-nod { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(2deg); } }
+@keyframes rare-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+@keyframes rare-swing { 0%, 100% { transform: rotate(-13deg); } 50% { transform: rotate(13deg); } }
+@keyframes rare-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.08); } }
+@keyframes rare-turn { to { transform: rotate(360deg); } }
+@keyframes rare-pulse { 50% { transform: scale(1.05); } }
+@keyframes rare-twinkle { 0%, 100% { transform: scale(1); } 50% { transform: scale(.4) rotate(30deg); } }
+@keyframes rare-puff { 0% { transform: translateY(8px) scale(0); } 30% { transform: translateY(1px) scale(1); } 70% { transform: translateY(-3px) scale(1.05); } 100% { transform: translateY(-7px) scale(0); } }
+@keyframes rare-slide { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+@keyframes rare-drip { 50% { transform: scaleY(1.18); } }
+
+.reduced-motion svg [class*='rare-'] { animation: none; }
+@media (prefers-reduced-motion: reduce) { svg [class*='rare-'] { animation: none; } }
