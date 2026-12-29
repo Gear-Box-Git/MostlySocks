@@ -1,6 +1,6 @@
 /** Shared interface parts. Screens build from these so that everything feels like one game. */
 import type { ComponentChildren, JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { RARITY, itemValue, rarityOf, type ItemId, type LootItem, type Rarity } from '../core';
 import { ITEM } from '../content';
 import { ItemArt, SpeechTail } from '../art';
@@ -129,7 +129,8 @@ export function ItemCard({ loot, size = 'm', name = true, value, fresh, class: c
 /** Real dialog semantics: focus moves in, stays in, and goes back. Escape and the browser's Back close it when `onClose` is given. `about` is the id of the words that describe it. */
 export function Modal({ title, children, onClose, class: cl, bare, about }: Kids & { title: string; onClose?: () => void; class?: string; bare?: boolean; about?: string }) {
   const ref = useRef<HTMLDivElement>(null); const close = useRef(onClose); close.current = onClose;
-  useEffect(() => {
+  // Before paint, so Back, Escape and focus already belong to the dialog when it is first seen.
+  useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null; const el = ref.current!;
     const gone = openDialog({ close: () => close.current?.() });
     (el.querySelector<HTMLElement>('[data-autofocus]') ?? el).focus();

@@ -77,3 +77,13 @@ test('the page at 400%: everything can be scrolled to', async ({ page, play }) =
   const take = button(page, 'take'); await take.scrollIntoViewIfNeeded(); await expect(take).toBeInViewport();
   expect(await page.evaluate(() => { const a = document.querySelector('.app')!; return a.scrollHeight > a.clientHeight; })).toBe(true);
 });
+
+test('Back in the very moment a dialog appears closes the dialog, not the screen under it', async ({ page, play }) => {
+  await play(player()); await goTo(page, 'Settings');
+  await page.evaluate(() => {
+    new MutationObserver((_, o) => { if (document.querySelector('[role=dialog]')) { o.disconnect(); dispatchEvent(new PopStateEvent('popstate')); } }).observe(document.body, { childList: true, subtree: true });
+    [...document.querySelectorAll('button')].find((b) => /erase my save/i.test(b.textContent!))!.click();
+  });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator(main)).toHaveAttribute('aria-label', 'Settings');
+});
