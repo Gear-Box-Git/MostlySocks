@@ -63,9 +63,12 @@ export class Clock {
 }
 export const speed = () => revealSpeed(game.value);
 
+/** Set once this box has been skipped, so nothing after it makes the player wait or skip again. */
+export const skipping = { on: false };
+
 /** Space or a tap hurries. Holding either, or Escape, skips. A tap on a card is the card's, but holding one skips like anywhere else. */
 export function useHurry(root: RefObject<HTMLElement | null>, active: boolean, hurry: () => void, skip: () => void) {
-  const f = useRef({ hurry, skip }); f.current = { hurry, skip };
+  const f = useRef({ hurry, skip }); f.current = { hurry, skip: () => { skipping.on = true; skip(); } };
   useEffect(() => {
     const el = root.current;
     if (!active || !el) return;

@@ -383,3 +383,16 @@ test('the basket shows what is new, tagged, and nothing twice', async ({ page, p
   const top = page.locator('.rv-top3'); await expect(top.first()).toContainText('New'); await expect(top.first()).toContainText(ITEM['argyle-left']!.name);
   expect(new Set(await top.locator('.rv-pick-name').allTextContents()).size).toBe(3);
 });
+
+test('one skip is enough, even with an Oh no on the way', async ({ page, play }) => {
+  const slow = { ...rich(), settings: { ...rich().settings, quickReveals: false } };
+  await play(hunt((n) => ({ ...slow, rng: player({}, QUICK, n).rng }), (s) => {
+    const b = step(s, { type: 'take', box: 'gamer' }).runs.socks.box!; const kinds = b.items.map((i) => ITEM[i.item]!.rarity);
+    return !b.idea && !b.right && kinds.includes('ohno') && !kinds.includes('mum');
+  }));
+  await takeBox(page, /gamer/i); await phase(page, 'table'); await button(page, 'open').click();
+  await expect(page.locator('.rv')).toBeVisible(); await page.waitForTimeout(300);
+  await page.keyboard.press('Escape'); const from = Date.now();
+  await expect.poll(async () => (await now(page)).revealing, { intervals: [50] }).toBe(false);
+  expect(Date.now() - from).toBeLessThan(1300);
+});

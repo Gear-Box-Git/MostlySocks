@@ -16,7 +16,7 @@ export { cx };
 export const fmt = (n: number) => Math.round(n).toLocaleString('en-AU');
 /** 12,300,000 becomes 12.3M where space is tight. */
 export const short = (n: number) =>
-  n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e5 ? `${Math.round(n / 1e3)}k` : fmt(n);
+  n >= 999_500 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e5 ? `${Math.round(n / 1e3)}k` : fmt(n);
 export const Fmt = ({ n }: { n: number }) => <>{fmt(n)}</>;
 
 // ---------------------------------------------------------------- words that know which run this is
