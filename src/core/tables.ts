@@ -25,4 +25,6 @@ export const PITY_LIMIT = 100;
 export const IDEA = { oneIn: 60, basePrize: 500, maxDepth: 10, deeper: 0.5 } as const;
 export const REGRET = { feed: 10, doubleChance: 0.1 } as const;
 export const OFFER = { min: 0.5, max: 1.3 } as const;
+/** Gamer Dennis installs updates while you open other boxes. Counted in boxes, never by a clock, so one early find can't skip the shelf. */
+export const GAMER_UPDATES = 70;
 export const BASE_SHELF = 60;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS, POPUPS, SEASON, SETS, UPGRADES } from '../../../src/content';
 import {
-  boxesOpened, canTake, dailyBoxes, FANCY_PRICE, favouriteLimit, ideaPrize, isRight, itemValue, makeGift, newGame, parseSave, pityLimit,
+  boxesOpened, canTake, dailyBoxes, GAMER_UPDATES, updatesLeft, FANCY_PRICE, favouriteLimit, ideaPrize, isRight, itemValue, makeGift, newGame, parseSave, pityLimit,
   POPUP_GAP, rarityOf, readGift, reduce, run, serialise, shelfCap, shelfUsed, type Action, type GameState, type HeldBox, type LootItem,
 } from '../../../src/core';
 import { int, next, pick, seeded } from '../../../src/core/rng';
@@ -14,8 +14,18 @@ const NEVER = Array<boolean>(9).fill(false);
 const ALWAYS = Array<boolean>(9).fill(true);
 
 describe('a turn', () => {
+  it('makes Gamer Dennis wait for his updates, one per box, and only once', () => {
+    const s = game(2, { lint: 1000 });
+    s.stats.opened.soggy = GAMER_UPDATES - 1;
+    expect(updatesLeft(s)).toBe(1);
+    expect(refusal(s, { type: 'take', box: 'gamer' })).toBe('locked');
+    s.stats.opened.nice = 1;
+    expect(updatesLeft(s)).toBe(0);
+    expect(refusal(s, { type: 'take', box: 'gamer' })).toBe(null);
+  });
   it('acts once, however often it is pressed', () => {
     let s = game(2, { lint: 1000 });
+    s.stats.opened.soggy = GAMER_UPDATES;
     const twice = (a: Action, second: string) => { s = step(s, a); expect(refusal(s, a)).toBe(second); };
     twice({ type: 'take', box: 'gamer' }, 'phase');
     expect(s.runs.socks.lint).toBe(500);

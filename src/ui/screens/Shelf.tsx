@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BOXES, RARITIES, SHELF_BOXES, boxesOpened, canTake, pityLimit, priceOf, run, scripted, shelfCap, shelfUsed,
+  BOXES, RARITIES, SHELF_BOXES, boxesOpened, canTake, pityLimit, priceOf, run, scripted, updatesLeft, GAMER_UPDATES, shelfCap, shelfUsed,
   type BoxId, type DennisMood, type ShelfBoxId,
 } from '../../core';
 import { Dennis, Hand, SpeechTail } from '../../art';
@@ -54,7 +54,7 @@ export function ShelfScreen() {
     else if (near && !nearSaid) { nearSaid = true; line('pity-near'); }
     greeted = true;
     // Wrapped boxes come off the back of the shelf one at a time, the first time they can be afforded.
-    SHELF_BOXES.filter((b) => !isShown(b) && me.lint >= priceOf(g, b)).forEach((b, i) => later(() => {
+    SHELF_BOXES.filter((b) => !isShown(b) && me.lint >= priceOf(g, b) && !(b === 'gamer' && updatesLeft(g))).forEach((b, i) => later(() => {
       dispatch({ type: 'seen', key: seenKey(b) }); audio.sfx('flap', { pitch: 1 + i * 0.2 }); setFresh(b);
       announce(`Unwrapped: ${BOXES[b].name}, ${priceText(priceOf(g, b))}.`);
     }, 600 + i * 900));
@@ -111,7 +111,7 @@ export function ShelfScreen() {
 
   const boxLabel = (b: ShelfBoxId) => {
     const p = priceOf(s, b);
-    return isShown(b) ? `${BOXES[b].name}, ${priceText(p)}, ${BOXES[b].odds[0]}% ${thing}` : `A wrapped box, ${priceText(p)}, one day`;
+    return isShown(b) ? `${BOXES[b].name}, ${priceText(p)}, ${BOXES[b].odds[0]}% ${thing}` : b === 'gamer' && updatesLeft(s) ? `A wrapped box, installing update ${GAMER_UPDATES - updatesLeft(s)} of ${GAMER_UPDATES}` : `A wrapped box, ${priceText(p)}, one day`;
   };
 
   if (pity) {
@@ -182,8 +182,11 @@ export function ShelfScreen() {
               <p class="shelf-facts"><b>{def.count === 1 ? '1 item' : `${def.count} items`}</b><b>Sells for ×{def.mult}</b><b>{short ? `${fmt(short)} lint short` : priceText(price)}</b></p></div>
             <div class="shelf-oddsbox"><ShelfOdds box={sel} />
               <p class="shelf-small">{sel === 'soggy' && scripted(s) ? 'Your first two boxes are fixed, to show you around. After that, these odds.' : 'What’s inside is decided the moment you take it.'}</p></div>
+          </> : sel === 'gamer' && updatesLeft(s) && !short ? <>
+            <div class="shelf-name"><h2>Installing updates</h2><p>You have the lint. He has {updatesLeft(s)} updates to go, at one for every box you open.</p></div>
+            <div class="shelf-oddsbox"><p class="shelf-saving"><b>Update {GAMER_UPDATES - updatesLeft(s)} of {GAMER_UPDATES}</b></p><Meter value={GAMER_UPDATES - updatesLeft(s)} max={GAMER_UPDATES} label="Updates installed" colour="var(--lime)" /></div>
           </> : <>
-            <div class="shelf-name"><h2>Still wrapped</h2><p>Dennis brings this one out when you have {fmt(price)} lint.</p></div>
+            <div class="shelf-name"><h2>Still wrapped</h2><p>Dennis brings this one out when you have {fmt(price)} lint{sel === 'gamer' && updatesLeft(s) ? ` and he has installed ${GAMER_UPDATES} updates, one for every box you open` : ''}.</p></div>
             <div class="shelf-oddsbox"><p class="shelf-saving"><b>{fmt(r.lint)} of {fmt(price)} lint</b></p><Meter value={r.lint} max={price} label="Lint saved" colour="var(--lime)" /></div>
           </>}
         </div>
@@ -192,7 +195,7 @@ export function ShelfScreen() {
           <Button class="shelf-pokebtn" sound={null} aria-label="Poke Dennis" onClick={() => poke(body.current, reduced)}><Hand size={40} />Poke</Button>
           <span class="shelf-take" onClick={() => { if (no === 'lint' && !busy) line('cant-afford'); }}>
             {no === 'shelf-full' ? <Button tone="lime" big onClick={() => go('album')}>Sort your loot</Button>
-              : <Button tone="lime" big sound={null} onClick={() => take()} why={busy ? 'Hang on, he’s shuffling back' : no === 'lint' ? `${fmt(short)} lint short` : undefined}>Take it</Button>}
+              : <Button tone="lime" big sound={null} onClick={() => take()} why={busy ? 'Hang on, he’s shuffling back' : no === 'lint' ? `${fmt(short)} lint short` : no === 'locked' ? (short ? `${fmt(short)} lint short` : `${updatesLeft(s)} updates to go`) : undefined}>Take it</Button>}
           </span>
         </div>
       </div>

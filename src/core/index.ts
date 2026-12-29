@@ -6,7 +6,7 @@ export { DEFAULT_SETTINGS } from './settings';
 export {
   boxesOpened, canTake, cluesAllowed, DRAWER_SOCKS, duplicates, FANCY_PRICE, favouriteLimit, feedPick, fits, has, ideaPrize,
   itemValue, offerRange, pityLimit, popupNow, popupReady, POPUP_GAP, priceOf, revealSpeed, rightChance, rightOdds, run, scripted,
-  SEASON_LEVELS, seasonNeed, seasonProgress, sellAllButNew, setProgress, shelfCap, shelfUsed,
+  SEASON_LEVELS, seasonNeed, seasonProgress, sellAllButNew, updatesLeft, setProgress, shelfCap, shelfUsed,
 } from './select';
 export { isRight, rarityOf, RIGHT_ID } from './items';
 export { exportCode, importCode, parseSave, serialise, type LoadResult } from './save';
