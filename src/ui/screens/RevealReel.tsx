@@ -2,11 +2,11 @@
 import type { RefObject } from 'preact';
 import { memo } from 'preact/compat';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { boxesOpened, isRight, itemValue, nextGoal, rarityOf, run, usualSell, type BoxId, type DennisMood, type ItemId, type LootItem, type Rarity } from '../../core';
+import { boxesOpened, isRight, itemValue, nextGoal, rarityOf, run, settled, usualSell, type BoxId, type DennisMood, type ItemId, type LootItem, type Rarity } from '../../core';
 import { ITEM, RIGHT_GLOVE_ITEM, RIGHT_SOCK_ITEM, SETS } from '../../content';
 import { Burst, Dennis, Glove, Hand, Icon, ItemArt, Rays, Sock } from '../../art';
 import { audio } from '../../audio';
-import { dispatch, game, line, say } from '../../app/store';
+import { dispatch, game, go, line, say } from '../../app/store';
 import { Bubble, Button, RarityMark, announce, cx, fmt, rarityName, useReducedMotion } from '../kit';
 import { Big, SkipButton } from './RevealBig';
 import { Clock, RANK, SKIN, ahead, another, any, filler, inSet, nameOf, poolFor, rank, remark, roomFor, settle, speed, useArrival, useHurry } from './RevealKit';
@@ -199,10 +199,10 @@ export function Single({ loot, from, fresh, theatre, onShown }: { loot: LootItem
 }
 
 /** One line about what comes next: a set this just moved, what the usual box is short of, or the nearest goal. */
-function Ahead({ item, fresh, note, paper }: { item: ItemId; fresh: boolean; note?: string; /** The sale unwraps a box, which is bigger news than a set. */ paper: boolean }) {
+function Ahead({ item, sell, fresh, note, paper }: { item: ItemId; /** What the button beside it sells: the goal is worked out from there. */ sell: ReadonlySet<number>; fresh: boolean; note?: string; /** The sale unwraps a box, which is bigger news than a set. */ paper: boolean }) {
   const s = game.value;
   const done = fresh && SETS.find((d) => d.items.includes(item) && s.setsDone.includes(d.id));
-  const goal = nextGoal(s, fresh ? [item] : [])[0]; const moved = fresh && !!goal && inSet(goal, [item]);
+  const goal = nextGoal(settled(s, sell), fresh ? [item] : [])[0]; const moved = fresh && !!goal && inSet(goal, [item]);
   return <>{done ? `${done.name}, all ${done.items.length} of them` : moved && !paper ? goal.text : note ?? (goal && ahead(goal, [item])) ?? ''}</>;
 }
 
@@ -215,11 +215,13 @@ function Choice({ loot: first, fresh, named, on, root }: { loot: LootItem; fresh
   // Selling is safe for everything the album remembers, so it is the usual way on. Rare things and favourites are kept.
   // The exception is a sale that moves them up to a dearer box.
   const dear = loot.fav || rarity === 'mum'; const sells = run(s).phase === 'loot' && usualSell(s, fresh ? new Set([loot.uid]) : new Set()).length > 0;
-  const keep = dear || !sells; const next = another(new Set(keep ? [] : [loot.uid])); const stuck = dear && !room ? 'No room on the shelf for it' : undefined;
+  const keep = dear || !sells; const going = new Set(keep ? [] : [loot.uid]); const next = another(going);
+  /** It can't be kept until something else goes, and it waits here in the meantime. */
+  const stuck = keep && !room;
   const count = s.album[loot.item] ?? 0;
   const sellIt = () => settle([loot.uid]); const keepIt = () => settle([]);
   const fav = () => { const e = dispatch({ type: 'favourite', uid: loot.uid, on: !loot.fav }); const no = e.some((x) => x.type === 'refused'); audio.sfx(no ? 'refuse' : 'favourite'); announce(no ? 'Too many favourites already.' : loot.fav ? 'Not a favourite any more.' : 'Favourite. It can’t be sold.'); };
-  const chips = <p class="rv-chips"><span class="rv-chip"><RarityMark rarity={rarity} /></span><span>{fmt(value)} lint</span>{!fresh && !named && <span>Found {fmt(count)}</span>}</p>;
+  const chips = <p class={cx('rv-chips', value >= 1000 && 'is-long')}><span class="rv-chip"><RarityMark rarity={rarity} /></span><span>{fmt(value)} lint</span>{!fresh && !named && <span>Found {fmt(count)}</span>}</p>;
   const safe = <p class="rv-safe"><Icon name="album" />{fresh ? `The album has it. ${keep ? 'Yours either way.' : 'Safe to sell.'}` : `You’ve found ${fmt(count)} of these.`}</p>;
   return (
     <div class="rv-choice" inert={!on} aria-hidden={!on}>
@@ -231,12 +233,12 @@ function Choice({ loot: first, fresh, named, on, root }: { loot: LootItem; fresh
         {!named && chips}
         <p class="rv-blurb">{def?.blurb}</p>
         {(fresh || named) && safe}
-        {!(fresh && !named) && <p class="rv-goal">{on && <Ahead item={loot.item} fresh={fresh} note={next.note} paper={next.box === 'shelf'} />}</p>}
+        {!(fresh && !named) && <p class="rv-goal">{on && <Ahead item={loot.item} sell={going} fresh={fresh} note={stuck ? 'No room. This will wait here' : next.note} paper={stuck || next.box === 'shelf'} />}</p>}
       </div>
       <div class="rv-acts">
         <Button sound={null} class="rv-keep" onClick={press(keepIt)} why={room ? undefined : 'No room'}>Keep</Button>
         <Button sound={null} class="rv-sell" onClick={press(sellIt)} why={loot.fav ? 'Favourite' : undefined}>{value ? `Sell for ${fmt(value)} lint` : 'Let it go'}</Button>
-        <Button tone="lime" sound={null} class="rv-next" data-main why={stuck} onClick={press(() => settle(keep ? [] : [loot.uid], next.box))}>{keep ? 'Keep' : !value ? 'Let it go' : next.box === 'shelf' ? `Sell for ${fmt(value)}` : 'Sell'} and {next.text}</Button>
+        <Button tone="lime" sound={null} class="rv-next" data-main onClick={press(() => { if (stuck) { audio.sfx('tap'); go('album'); } else settle([...going], next.box); })}>{stuck ? 'Make some room first' : <>{keep ? 'Keep' : !value ? 'Let it go' : next.pays ? `Sell for ${fmt(value)}` : 'Sell'} and {next.text}</>}</Button>
       </div>
     </div>
   );

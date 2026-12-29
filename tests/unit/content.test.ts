@@ -191,6 +191,7 @@ describe('lines', () => {
   it('has enough, with nothing said twice', () => {
     expect(LINES.length).toBeGreaterThanOrEqual(380);
     unique(LINES.map((l) => l.id));
+    for (const l of LINES) { if (l.needs) expect(UPGRADES.map((u) => u.id)).toContain(l.needs); if (l.popup) expect(POPUPS.map((p) => p.id)).toContain(l.popup); }
     unique(LINES.map((l) => l.text.toLowerCase()));
     unique(RACCOON_LINES.map((l) => l.text.toLowerCase()));
     expect(RACCOON_LINES.length).toBeGreaterThanOrEqual(60);

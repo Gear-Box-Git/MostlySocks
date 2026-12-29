@@ -1,7 +1,7 @@
 import type { DennisMood, Line, LineTrigger, RunId } from '../core/types';
 import { curl } from './curl';
 
-type Entry = string | [text: string, mood: DennisMood] | { t: string; m?: DennisMood; run?: RunId; after?: number };
+type Entry = string | [text: string, mood: DennisMood] | { t: string; m?: DennisMood; run?: RunId; after?: number; needs?: string; popup?: string };
 
 /**
  * Lines that name a sock only make sense in the first run, so they are tagged `socks` here.
@@ -12,6 +12,8 @@ function say(on: LineTrigger, mood: DennisMood, entries: Entry[]): Line[] {
     const o = typeof e === 'string' ? { t: e } : Array.isArray(e) ? { t: e[0], m: e[1] } : e;
     const line: Line = { id: `${on}-${i + 1}`, on, text: curl(o.t), mood: o.m ?? mood };
     if (o.after !== undefined) line.after = o.after;
+    if (o.needs) line.needs = o.needs;
+    if (o.popup) line.popup = o.popup;
     const run = o.run ?? (/\bsock/i.test(o.t) ? 'socks' : undefined);
     if (run) line.run = run;
     return line;
@@ -59,7 +61,7 @@ const IDLE = say('idle', 'meh', [
   ["If I hum, it's a tune. If I drip, please say something.", 'happy'],
   "My barcode still works, you know. I'm a packet of forty napkins.",
   "I'd wave. It would have to be a flap, and you'd get a sock in the eye.",
-  "The rug and I have an understanding. It lies there. I sit on it.",
+  { t: "The rug and I have an understanding. It lies there. I sit on it.", needs: 'rug' },
   "Nobody's rushing you. If something says they are, it's a joke I agreed to in writing.",
   "Somebody once posted me to the wrong house. Lovely people. Awful stairs.",
   "I can do an impression of a smaller box. I need a run-up and a car.",
@@ -525,7 +527,7 @@ const GOT_REST = [
     "I'm so sorry about your floor.",
     "Do not let the raccoon see it. He'll want to manage it.",
     ["Ah. So that's what's been humming.", 'wow'],
-    "The rug's gone up the wall to get away from it.",
+    { t: "The rug's gone up the wall to get away from it.", needs: 'rug' },
     "I had that in me on the bus. There were children on that bus.",
     "We'll laugh about this. From another suburb.",
     "Put a bowl over it. A bigger bowl. Okay, a bath.",
@@ -739,7 +741,7 @@ const MILESTONES = [
   ...say('daily', 'meh', [
     "Same ten boxes for everybody today. Pick five. No pushing.",
     "Miss a day and nothing happens. I'll be here. I'm heavy.",
-    "Everyone gets this exact lettuce. It's sort of beautiful.",
+    "Whatever's in these, everybody gets the same. It's sort of beautiful.",
     "The matching one's never in these. I'd rather you heard it from me.",
     "Ten of me in a row. It's like a family photo where nobody was asked.",
   ]),
@@ -752,9 +754,11 @@ const MILESTONES = [
   ]),
   ...say('shop-popup', 'suspicious', [
     "Oh, not him again. I don't know who lets the shop in.",
-    "Before you ask, that clock's drawn on.",
+    { t: "Before you ask, that clock's drawn on.", popup: 'countdown' },
     "Read the small bit. The small bit's the only one telling the truth.",
-    "It says 'last chance'. It said that yesterday, and it cried.",
+    { t: "It says 'last chance'. It said that yesterday, and it cried.", popup: 'last-chance' },
+    "I didn't invite this. It came in under the door.",
+    "You can just say no. I'd say it myself, but I'm on the poster.",
     "I'm contractually in this. I just want you to know my eyes are sorry.",
   ]),
   ...say('shop-no', 'happy', [
@@ -762,7 +766,8 @@ const MILESTONES = [
     "You said no! Out loud! I'm going to try that with the forklift.",
     "It'll be back. It's got nothing else on.",
     "It dodged a bit, didn't it. It's shy. It's still a no.",
-    "I'd have bought four. I've got four. They're under the rug.",
+    { t: "I'd have bought four. I've got four. They're under the rug.", needs: 'rug' },
+    "Lovely clean no. I'd frame that.",
   ]),
   ...say('shop-yes', 'suspicious', [
     "You read the small print, though. You did read it? Mate.",

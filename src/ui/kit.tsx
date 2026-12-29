@@ -1,6 +1,6 @@
 /** Shared interface parts. Screens build from these so that everything feels like one game. */
 import type { ComponentChildren, JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { RARITY, itemValue, rarityOf, type ItemId, type LootItem, type Rarity } from '../core';
 import { ITEM } from '../content';
 import { ItemArt, SpeechTail } from '../art';
@@ -16,7 +16,7 @@ export { cx };
 export const fmt = (n: number) => Math.round(n).toLocaleString('en-AU');
 /** 12,300,000 becomes 12.3M where space is tight. */
 export const short = (n: number) =>
-  n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e5 ? `${Math.round(n / 1e3)}k` : fmt(n);
+  n >= 999_500 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e5 ? `${Math.round(n / 1e3)}k` : fmt(n);
 export const Fmt = ({ n }: { n: number }) => <>{fmt(n)}</>;
 
 // ---------------------------------------------------------------- words that know which run this is
@@ -129,7 +129,8 @@ export function ItemCard({ loot, size = 'm', name = true, value, fresh, class: c
 /** Real dialog semantics: focus moves in, stays in, and goes back. Escape and the browser's Back close it when `onClose` is given. `about` is the id of the words that describe it. */
 export function Modal({ title, children, onClose, class: cl, bare, about }: Kids & { title: string; onClose?: () => void; class?: string; bare?: boolean; about?: string }) {
   const ref = useRef<HTMLDivElement>(null); const close = useRef(onClose); close.current = onClose;
-  useEffect(() => {
+  // Before paint, so Back, Escape and focus already belong to the dialog when it is first seen.
+  useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null; const el = ref.current!;
     const gone = openDialog({ close: () => close.current?.() });
     (el.querySelector<HTMLElement>('[data-autofocus]') ?? el).focus();

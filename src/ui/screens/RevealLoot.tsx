@@ -1,6 +1,6 @@
 /** Many items at once: choose what stays. */
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { RARITIES, RARITY, has, itemValue, nextGoal, rarityOf, run, shelfCap, shelfUsed, usualSell, type BoxId, type LootItem } from '../../core';
+import { RARITIES, RARITY, has, itemValue, nextGoal, rarityOf, run, settled, shelfCap, shelfUsed, usualSell, type BoxId, type LootItem } from '../../core';
 import { ITEM } from '../../content';
 import { Dennis, Icon } from '../../art';
 import { audio } from '../../audio';
@@ -34,7 +34,7 @@ export function Many({ order, from, fresh }: { order: number[]; from: BoxId; fre
   const next = another(sell); const freshIds = tray.filter((l) => fresh.has(l.uid)).map((l) => l.item);
   const verb = !sold.length ? `Keep all ${kept.length}` : !kept.length ? `Sell all ${sold.length}` : `Sell ${sold.length}`;
   const doing = !sold.length ? `Done, keep all ${kept.length}` : !kept.length ? `Done, sell all ${sold.length}` : `Done, keep ${kept.length}, sell ${sold.length}`;
-  const goal = nextGoal(s, freshIds)[0]; const ahead = next.note ?? (goal && aheadOf(goal, freshIds));
+  const goal = nextGoal(settled(s, sell), freshIds)[0]; const ahead = next.note ?? (goal && aheadOf(goal, freshIds));
   const best = tray[0]!; const news = tray.filter((l) => fresh.has(l.uid));
   /** The card whose story is told: the best new thing, until another one is looked at. */
   const [about, setAbout] = useState<LootItem>(news[0] ?? best);
@@ -87,14 +87,16 @@ export function Many({ order, from, fresh }: { order: number[]; from: BoxId; fre
     </>
   );
   if (folded) {
-    const top = tray.slice(0, 3); const others = tray.slice(3);
+    // New things first, then the best, and nothing twice while there is something else to show.
+    const line = [...news, ...tray.filter((l) => !fresh.has(l.uid))]; const kinds = line.filter((l, i) => line.findIndex((x) => x.item === l.item) === i);
+    const top = [...new Set([...kinds, ...line])].slice(0, 3); const others = tray.filter((l) => !top.includes(l));
     return (
       <div class={cx('rv rv-many is-folded', tray.length > 15 && 'is-lots')} ref={root} tabIndex={-1}>
-        <header class="rv-many-head"><h1>{auto ? 'The basket has sorted it' : 'Nothing new in there'}</h1><p>{words_ ?? (auto && news.length ? `${news.length} new. ${news.length === 1 ? 'It stays' : 'They stay'}.` : auto ? 'Spares to the left. All of them.' : 'The album has all of it. Safe to sell.')}</p></header>
+        <header class="rv-many-head"><h1>{auto ? 'The basket has sorted it' : 'Nothing new in there'}</h1><p>{words_ ?? (auto && news.length ? `${news.length} new. ${news.some((l) => sell.has(l.uid)) ? 'The album has every one' : news.length === 1 ? 'It stays' : 'They stay'}.` : auto ? 'Spares to the left. All of them.' : 'The album has all of it. Safe to sell.')}</p></header>
         <div class={cx('rv-best', tale && 'has-tale')}>
           {tale}
           <div class="rv-best-him"><Dennis skin={SKIN[from]} mood={rank(best) > 2 ? 'wow' : 'happy'} shadow={false} stickers={from === 'soggy' ? s.stickers : undefined} /></div>
-          <ul aria-label="The best three">
+          <ul aria-label={news.length ? 'New things first, then the best' : 'The best three'}>
             {top.map((l) => (
               <li key={l.uid} class={`rv-top3 r-${rarityOf(l.item)}`}>
                 <span class="rv-card-art"><Pic id={l.item} laminated={l.laminated} /></span>

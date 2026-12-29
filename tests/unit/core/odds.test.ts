@@ -43,8 +43,8 @@ describe('the odds table', () => {
     });
 
   it('every item of a rarity is as likely as the others', () => {
-    const seen = new Map<string, number>();
-    for (const b of roll('corporate', 3000)) for (const l of b.items) seen.set(l.item, (seen.get(l.item) ?? 0) + 1);
+    const seen = new Map<string, number>(); const s = game(7); s.album = Object.fromEntries(ITEMS.map((i) => [i.id, 1])); // all of them about
+    for (const b of roll('corporate', 3000, 7, s)) for (const l of b.items) seen.set(l.item, (seen.get(l.item) ?? 0) + 1);
     const socks = ITEMS.filter((i) => i.rarity === 'sock').map((i) => seen.get(i.id) ?? 0);
     const mean = socks.reduce((a, b) => a + b, 0) / 40;
     expect(chi2(socks, socks.map(() => mean))).toBeLessThan(90);

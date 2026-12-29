@@ -61,13 +61,20 @@ type Ctx = CanvasRenderingContext2D;
 
 /** Outside the page there is no stylesheet, so eyelids have to be told to stay open. */
 const STILL = '.a-blink{opacity:0}';
+/** Nor is there a font: items with lettering need the page's own copy put inside the picture. */
+function fontRule(): string {
+  for (const sheet of document.styleSheets) {
+    try { for (const r of sheet.cssRules) if (r instanceof CSSFontFaceRule && r.style.getPropertyValue('font-family').includes('Titan One')) return r.cssText; } catch { /* not ours to read */ }
+  }
+  return '';
+}
 async function picture(node: ComponentChild, w: number, hgt: number): Promise<HTMLImageElement> {
   const host = document.createElement('div');
   render(node, host);
   const svg = host.querySelector('svg')!;
   svg.setAttribute('width', String(w)); svg.setAttribute('height', String(hgt));
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  style.textContent = STILL; svg.prepend(style);
+  style.textContent = STILL + (svg.querySelector('text') ? fontRule() : ''); svg.prepend(style);
   const text = new XMLSerializer().serializeToString(svg);
   render(null, host);
   const img = new Image(w, hgt);

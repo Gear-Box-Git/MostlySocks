@@ -20,7 +20,8 @@ function after(s: S, kept: readonly LootItem[], sold: readonly LootItem[]): S {
   const r = run(s); const next = { ...r, lint: r.lint + sold.reduce((n, l) => n + itemValue(s, l), 0), shelf: [...r.shelf, ...kept] };
   return { ...s, runs: s.run === 'gloves' ? { ...s.runs, gloves: next } : { ...s.runs, socks: next } };
 }
-const split = (s: S, sell: ReadonlySet<number>) => {
+/** The game after selling these from the tray and keeping the rest. */
+export const settled = (s: S, sell: ReadonlySet<number>) => {
   const loot = run(s).tray.filter((l) => !isRight(l.item));
   return after(s, loot.filter((l) => !sell.has(l.uid)), loot.filter((l) => sell.has(l.uid)));
 };
@@ -48,7 +49,7 @@ export function usualSell(s: S, fresh: ReadonlySet<number>): number[] {
   for (const l of byValue) if (!must(l) && fresh.has(l.uid) && (!one || rarityOf(l.item) === 'ohno') && roomToBuy(after(s, [...keep, l], []))) keep.push(l);
   const sell = new Set(loot.filter((l) => !keep.includes(l)).map((l) => l.uid));
   // Until the first Corporate box they are climbing: selling is right when it moves them up a box. After that, only ever to unwrap one.
-  const level = (x: ReadonlySet<number>) => { const can = payable(split(s, x)).filter((b) => !met(s, 'corporate') || !met(s, b)); return can.length ? PAID.length - PAID.indexOf(can[0]!) : 0; };
+  const level = (x: ReadonlySet<number>) => { const can = payable(settled(s, x)).filter((b) => !met(s, 'corporate') || !met(s, b)); return can.length ? PAID.length - PAID.indexOf(can[0]!) : 0; };
   const rest = byValue.filter((l) => !must(l)); const top = level(new Set([...sell, ...rest.map((l) => l.uid)]));
   if (top > level(sell)) for (const l of rest) { sell.add(l.uid); if (level(sell) === top) break; }
   return [...sell];
@@ -56,7 +57,7 @@ export function usualSell(s: S, fresh: ReadonlySet<number>): number[] {
 
 /** A waiting pity box, then a box to unwrap, then the dearest one they can pay for, and the free one when there is nothing else. Never a dead end. */
 export function nextStep(s: S, sell: ReadonlySet<number>, passed: readonly ShelfBoxId[] = []): NextStep {
-  const { trayFrom, pityBoxes } = run(s); const then = split(s, sell); const can = payable(then).filter((b) => !passed.includes(b));
+  const { trayFrom, pityBoxes } = run(s); const then = settled(s, sell); const can = payable(then).filter((b) => !passed.includes(b));
   if (pityBoxes > 0) return { do: 'pity', box: 'soggy' };
   const wrapped = can.find((b) => !met(s, b)); if (wrapped) return { do: 'unwrap', box: wrapped };
   const best = can[0];

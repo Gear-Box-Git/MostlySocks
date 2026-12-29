@@ -94,3 +94,7 @@
 @media (orientation:portrait) and (max-width:859px){.mc-guard>svg{max-height:52%}.mc-stage{justify-content:flex-start;padding-top:46px}.mc-guard{flex:1 1 0;margin-left:2px;align-items:center}.mc-guard>svg{width:min(100%,128px)}.mc-tail{right:44%}.mc-bubble{right:0;left:0;margin-inline:auto;bottom:calc(min(52%,176px) + 4px);max-width:100%;font-size:.86rem;padding:7px 11px}.mc-count{gap:2px 10px}}
 @media (max-height:620px) and (orientation:portrait){.mc{grid-template-rows:minmax(112px,26%) minmax(0,1fr) auto}.mc-stage{padding-top:32px}.mc-pips{display:none}.mc-count b{font-size:1rem}.mc-worthline{font-size:.86rem}.mc-grid{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}.mc-name{font-size:.7rem;padding-bottom:2px}.mc-card{padding-top:3px}.mc-card svg{width:62%}.mc-guard>svg{max-height:42%}.mc-bubble{max-width:100%;font-size:.76rem;bottom:calc(42% + 3px);padding:4px 9px}.mc-side .btn-face{font-size:1rem}}
 @media (max-height:360px) and (max-width:480px){.mc .mc-bubble{padding-left:20px}}
+.mc-left{white-space:nowrap}.mc-two .mc-worth{flex-direction:column;align-items:center}
+@media (max-width:480px){.mc-in~.mc-kind{display:none}.mc-foot{gap:4px}}
+@media (max-height:700px) and (orientation:portrait){.mc-two .mc-den{display:none}}
+@media (max-height:519px) and (orientation:landscape){.mc-chip{gap:4px;padding:0 5px}}

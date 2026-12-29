@@ -7,7 +7,7 @@ import { isRight, itemValue, rarityOf, run, type BoxId, type LootItem } from '..
 import { audio } from '../../audio';
 import { dispatch, game, lastEvents, say } from '../../app/store';
 import { Big } from './RevealBig';
-import { freshIn, rank, remark } from './RevealKit';
+import { skipping, freshIn, rank, remark } from './RevealKit';
 import { Many } from './RevealLoot';
 import { Single } from './RevealReel';
 import { Report } from './RevealReport';
@@ -36,7 +36,7 @@ function Show() {
   const [show] = useState(() => {
     const s = game.value; const r = run(s); const opened = lastEvents.value.find((e) => e.type === 'opened');
     const live = r.revealing && opened?.type === 'opened' && opened.items[0]?.uid === r.tray[0]!.uid && begun !== r.tray[0]!.uid;
-    begun = r.tray[0]!.uid;
+    begun = r.tray[0]!.uid; skipping.on = false;
     const items = lineUp(r.tray);
     return { items, from: (r.trayFrom ?? 'soggy') as BoxId, fresh: freshIn(s, r.tray), theatre: live && !s.settings.quickReveals, right: isRight(items.at(-1)!.item) };
   });

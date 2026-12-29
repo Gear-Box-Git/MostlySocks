@@ -21,12 +21,11 @@ test('arrows browse the shelf and Enter takes what is shown', async ({ page }) =
   await seed(page, saved(rich())); await page.goto('./');
   await enterByKey(page);
   const on = page.getByRole('group', { name: /boxes on the shelf/i }).getByRole('button', { pressed: true });
-  await expect(on).toHaveAccessibleName(/soggy/i);
-  await page.keyboard.press('ArrowRight'); await expect(on).toHaveAccessibleName(/nice/i);
-  await page.keyboard.press('ArrowRight'); await expect(on).toHaveAccessibleName(/gamer/i);
+  await expect(on).toHaveAccessibleName(/corporate/i); // the dearest they can pay for, as the green button would pick
+  await page.keyboard.press('ArrowLeft'); await expect(on).toHaveAccessibleName(/gamer/i);
   await page.keyboard.press('ArrowLeft'); await expect(on).toHaveAccessibleName(/nice/i);
   await page.keyboard.press('ArrowRight'); await expect(on).toHaveAccessibleName(/gamer/i);
-  await page.waitForTimeout(300); // the button ignores the first moment on the shelf
+  await page.waitForTimeout(700); // the button ignores the first moment on the shelf
   await page.keyboard.press('Enter');
   await phase(page, 'table');
   expect((await now(page)).box!.type).toBe('gamer');
@@ -46,7 +45,7 @@ test('focus is never lost: every step puts it somewhere useful', async ({ page }
   await seed(page, saved(s)); await page.goto('./');
   await enterByKey(page);
   await expect.poll(() => focused(page), 'on the shelf').not.toBe('');
-  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(300); await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(700); await page.keyboard.press('Enter');
   await phase(page, 'table'); await expect.poll(() => focused(page), 'at the table').not.toBe('');
   await page.keyboard.press('Enter'); await phase(page, 'loot');
   await expect.poll(() => focused(page), 'with the loot').not.toBe('');

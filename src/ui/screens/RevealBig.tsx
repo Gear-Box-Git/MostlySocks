@@ -7,7 +7,7 @@ import { audio } from '../../audio';
 import { game } from '../../app/store';
 import { Button, announce, cx, useReducedMotion } from '../kit';
 import { SHARE_SAID, shareImage } from '../share';
-import { Clock, Confetti, nameOf, printed, speed, throwConfetti, useArrival, useHurry } from './RevealKit';
+import { skipping, Clock, Confetti, nameOf, printed, speed, throwConfetti, useArrival, useHurry } from './RevealKit';
 import { crowd, mumSays, notice } from './RevealWords';
 
 /** `count` is how many of them came at once. */
@@ -22,6 +22,7 @@ function OhNo({ loot, count = 1, onDone }: Props) {
   useLayoutEffect(() => {
     const c = (clock.current = new Clock(speed())); const el = root.current!; const q = (s: string) => el.querySelector(s);
     audio.fanfare('ohno'); announce(`Oh no. ${nameOf(loot.item)}. ${words}`);
+    if (skipping.on) { c.after(500 * speed(), finish); return () => c.stop(); }
     if (reduced) { c.play(el, { opacity: [0, 1] }, { duration: 300 }); c.after(1900, finish); return () => c.stop(); }
     c.play(q('.rv-alarm-bg'), { transform: ['translateY(-101%)', 'translateY(0)'] }, { duration: 240, easing: 'cubic-bezier(.3,0,.2,1)' });
     el.querySelectorAll('.rv-hazard').forEach((h, i) => c.play(h, { transform: [`translateX(${i ? 100 : -100}%)`, 'translateX(0)'] }, { duration: 380, delay: 160, easing: 'cubic-bezier(.2,1.2,.4,1)' }));
@@ -45,6 +46,7 @@ function OhNo({ loot, count = 1, onDone }: Props) {
         <p class="rv-plate rv-alarm-name">{nameOf(loot.item)}</p>
         <p class="rv-alarm-small">{words}</p>
       </div>
+      <SkipButton onSkip={finish} />
     </div>
   );
 }
@@ -106,5 +108,5 @@ function Mum({ loot, from, onDone }: Props) {
   );
 }
 export const SkipButton = ({ onSkip, text = 'Skip' }: { onSkip: () => void; text?: string }) => (
-  <button type="button" class="rv-skip" data-own-press onClick={() => { audio.sfx('tap'); onSkip(); }}><span>{text}</span></button>
+  <button type="button" class="rv-skip" data-own-press onClick={() => { audio.sfx('tap'); skipping.on = true; onSkip(); }}><span>{text}</span></button>
 );

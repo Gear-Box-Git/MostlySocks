@@ -24,6 +24,8 @@ export const RIGHT_GLOVE = { baseOneIn: 1_000_000, doubleEvery: 60, guaranteedAt
 /** Glove designs about at the start of Mostly Gloves, and how many left gloves bring in the next one. Which rarity comes up has nothing to do with it. */
 export const GLOVES_FIRST = 6;
 export const GLOVES_EVERY = 60;
+/** In the socks run, how many left socks bring in the next thing that wasn't about at the start. The last of the 52 comes at 4,680. */
+export const KINDS_EVERY = 90;
 /** Lint found in the fingers of the first glove, so the second run starts at the top of the shelf. */
 export const GLOVE_GIFT = 6000;
 /** Presents for Dennis can be bought once this many upgrades are owned. */

@@ -1,7 +1,7 @@
 /** The least that must work in every browser. Firefox and WebKit run only this file. */
 import { readFileSync } from 'node:fs';
 import { ITEM } from '../../src/content';
-import { button, enter, expect, goTo, now, phase, settling, state, test } from './game';
+import { button, enter, expect, goTo, now, phase, settling, state, takeBox, test } from './game';
 import { many, player } from './seeds';
 
 test('a new game starts, saves and comes back after a reload', async ({ page, play }) => {
@@ -15,7 +15,7 @@ test('a new game starts, saves and comes back after a reload', async ({ page, pl
 
 test('a box goes from the shelf to the lint', async ({ page, play }) => {
   await play(player());
-  await button(page, 'take').click(); await phase(page, 'table');
+  await takeBox(page, /soggy/i); await phase(page, 'table');
   await page.getByRole('button', { name: /^shake/i }).click();
   await expect.poll(async () => (await now(page)).box?.clues.length).toBe(1);
   await button(page, 'open').click(); await settling(page);

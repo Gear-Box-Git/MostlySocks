@@ -184,7 +184,7 @@ function Pair({ which, next }: { which: RunId; next: () => void }) {
   const [said, setSaid] = useState(''); const layout = useLayout();
   const boxes = boxesOpened(game.value); const gloves = which === 'gloves';
   /** Boxes are counted over both runs, so the gloves go by what is only theirs. */
-  const tally = gloves ? `${fmt(run(game.value).socksFound)} left gloves first` : `${fmt(boxes)} boxes opened`;
+  const tally = gloves ? `${fmt(run(game.value).socksFound)} left ${run(game.value).socksFound === 1 ? 'glove' : 'gloves'} first` : `${fmt(boxes)} boxes opened`;
   useEffect(() => {
     audio.music('ending'); audio.fanfare('mum');
     announce(`A matching pair${gloves ? ' of gloves' : ''}. You did it. Was it worth it? ${tally}.`);

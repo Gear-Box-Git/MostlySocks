@@ -88,3 +88,6 @@
 /* large words on a small phone: he talks, then what the clues found comes back; the raccoon keeps it brief */
 @media (max-height:640px) and (orientation:portrait){.table:has(.table-say) .table-slap{opacity:0}.large-text .table-say .says{font-size:.82rem;padding:5px 10px}.large-text .table-offer p{font-size:.74rem;min-height:0}.large-text .table-sell .btn-face{font-size:.84rem;padding:3px 4px;min-height:44px}.large-text .table-sell small{font-size:.7rem}.large-text .table-offer{margin-right:72px;padding:4px 6px 6px;gap:3px}.large-text .table-raccoon{width:70px}.large-text .table-slap{max-width:46cqw}.large-text .table-slap b{font-size:.9rem}.large-text .table-slap span{font-size:.7rem}.large-text .table-coon~* .table-clue{min-height:52px}}
 @media (max-height:360px) and (max-width:480px){.table .table-slap-l{bottom:4%}.table .table-slap-r{bottom:2%}}
+/* "Junk drawer" on one line, symbol and all */
+.table-clue .rarity{white-space:nowrap;gap:4px}@media (max-width:859px),(max-height:519px){.table-clue.is-used .rarity{font-size:min(.8rem,3.5vw)}}
+@media (max-height:700px) and (orientation:portrait){.table:has(.table-slap) .table-always{display:none}}

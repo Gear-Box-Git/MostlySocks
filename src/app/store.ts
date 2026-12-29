@@ -118,27 +118,32 @@ const inBeat = () => say.value?.id === beat.id && performance.now() < beat.until
 const FILLER = /^(pick-|sold|kept|greeting|return|idle|opening|got-(sock|junk|duplicate)$)/;
 export const hush = () => { say.value = null; };
 
-/** A shuffled bag for each trigger: nothing comes round again until everything in the pool has been said. Never saved. */
-const said = new Map<string, Set<string>>();
-let lastSaid = '';
+/**
+ * A shuffled bag for each trigger: nothing comes round again until everything that could be said has been, and then what was said
+ * longest ago is preferred, so the end of one round and the start of the next don't meet. Never saved.
+ */
+const said = new Map<string, { used: Set<string>; recent: string[] }>();
 function pick<T extends { text: string }>(bag: string, from: readonly T[]): T | undefined {
-  let used = said.get(bag); if (!used) said.set(bag, used = new Set());
-  let pool = from.filter((l) => !used!.has(l.text));
-  if (!pool.length) { used.clear(); pool = from.length > 1 ? from.filter((l) => l.text !== lastSaid) : [...from]; }
+  let b = said.get(bag); if (!b) said.set(bag, b = { used: new Set(), recent: [] });
+  let pool = from.filter((l) => !b.used.has(l.text));
+  // Only what could be said now goes back in. A line waiting for its pop-up or its rug keeps its place.
+  if (!pool.length) { for (const l of from) b.used.delete(l.text); pool = [...from]; }
+  const fresh = b.recent.filter((t) => from.some((l) => l.text === t)).slice(-Math.floor(from.length / 2));
+  const rested = from.length > 1 ? pool.filter((l) => !fresh.includes(l.text)) : pool; if (rested.length) pool = rested;
   const l = pool[Math.floor(Math.random() * pool.length)];
-  if (l) { used.add(l.text); lastSaid = l.text; }
+  if (l) { b.used.add(l.text); b.recent = [...b.recent.filter((t) => t !== l.text), l.text]; }
   return l;
 }
 /**
  * Dennis says something for this moment. Purely talk: nothing here can touch the odds. Returns whether he spoke.
  * `quiet` (0 to 1) is the chance that he lets the moment pass. Use it for filler: pick-*, got-sock, got-junk, sold, kept.
  */
-export function line(on: LineTrigger, { quiet = 0 }: { quiet?: number } = {}): boolean {
+export function line(on: LineTrigger, { quiet = 0, popup: about }: { quiet?: number; popup?: string } = {}): boolean {
   if (on === 'lost-sock') return story();
   if ((quiet && Math.random() < quiet) || (FILLER.test(on) && inBeat())) return false;
   const s = game.value;
   const found = run(s).socksFound;
-  const l = pick(`dennis ${on} ${s.run}`, LINES.filter((x) => x.on === on && (!x.run || x.run === s.run) && (on === 'gloves' ? x.after === undefined : (x.after ?? 0) <= found)));
+  const l = pick(`dennis ${on} ${s.run}`, LINES.filter((x) => x.on === on && (!x.run || x.run === s.run) && (!x.needs || s.upgrades.includes(x.needs)) && (!x.popup || x.popup === about) && (on === 'gloves' ? x.after === undefined : (x.after ?? 0) <= found)));
   if (l) speak(l.text, l.mood);
   return !!l;
 }
@@ -212,7 +217,12 @@ function toastsFor(events: GameEvent[], before: GameState) {
   // Several levels at once are one piece of news.
   const levels = events.flatMap((e) => (e.type === 'seasonLevel' ? SEASON.filter((x) => x.level === e.level) : []));
   if (levels.length) {
-    const got = levels.flatMap((l) => (game.value.season.fancy ? [l.free, l.fancy] : [l.free])).map(prize);
+    const got = levels.flatMap((l) => {
+      if (!game.value.season.fancy) return [prize(l.free)];
+      // The joke of the fancy row is the same sock again. Its long name is only worth printing once.
+      if (l.free.kind === 'sock' && l.fancy.kind === 'sock' && l.free.item === l.fancy.item) return [`${ITEM[l.free.item]?.name ?? 'a left sock'} twice${l.fancy.laminated ? ', once laminated' : ''}`];
+      return [prize(l.free), prize(l.fancy)];
+    });
     toast('level', `Season of Damp, level ${levels.at(-1)!.level}`, `You got ${got.length > 4 ? `${got.length} things, all damp` : got.join(got.length === 2 ? ' and ' : ', ')}.`);
     waiting.add('season-level');
   }
@@ -300,7 +310,10 @@ let shuffle: ReturnType<typeof setTimeout> | undefined;
 /** The player chose something else while Soggy was shuffling back. */
 export function cancelShuffle() { clearTimeout(shuffle); shuffling.value = false; }
 /** Take a box from the shelf. Soggy has a short shuffle between goes, so fast tapping never pays. */
+/** The last box asked for this visit, from the shelf or from the green button after a reveal. */
+export let lastBox: ShelfBoxId | null = null;
 export function takeBox(box: ShelfBoxId | 'pity'): GameEvent[] {
+  if (box !== 'pity') lastBox = box;
   if (shuffling.value) { if (box === 'soggy') return []; cancelShuffle(); }
   const wait = box === 'soggy' ? lastSoggy + SOGGY_GAP - performance.now() : 0;
   if (wait > 0) {

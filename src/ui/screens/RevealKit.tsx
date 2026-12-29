@@ -3,10 +3,10 @@ import type { RefObject } from 'preact';
 import { memo } from 'preact/compat';
 import { useEffect, useRef } from 'preact/hooks';
 import {
-  BOXES, boxesOpened, fits, glovesOut, isRight, nextStep, passedOver, pityLimit, priceOf, rarityOf, revealSpeed, run,
+  BOXES, boxesOpened, fits, isRight, nextStep, passedOver, pityLimit, poolNow, priceOf, rarityOf, revealSpeed, run,
   type BoxId, type GameState, type Goal, type ItemId, type LootItem, type Rarity, type ShelfBoxId,
 } from '../../core';
-import { GLOVES, GLOVE_SET, ITEM, ITEMS_BY_RARITY, SETS } from '../../content';
+import { GLOVE_SET, ITEM, SETS } from '../../content';
 import { ConfettiPiece, ItemArt, type DennisSkin } from '../../art';
 import { audio } from '../../audio';
 import { dispatch, game, go, hush, line, refused, say, speak, story, storyDue, takeBox } from '../../app/store';
@@ -63,9 +63,12 @@ export class Clock {
 }
 export const speed = () => revealSpeed(game.value);
 
+/** Set once this box has been skipped, so nothing after it makes the player wait or skip again. */
+export const skipping = { on: false };
+
 /** Space or a tap hurries. Holding either, or Escape, skips. A tap on a card is the card's, but holding one skips like anywhere else. */
 export function useHurry(root: RefObject<HTMLElement | null>, active: boolean, hurry: () => void, skip: () => void) {
-  const f = useRef({ hurry, skip }); f.current = { hurry, skip };
+  const f = useRef({ hurry, skip }); f.current = { hurry, skip: () => { skipping.on = true; skip(); } };
   useEffect(() => {
     const el = root.current;
     if (!active || !el) return;
@@ -100,23 +103,25 @@ export function useHurry(root: RefObject<HTMLElement | null>, active: boolean, h
 
 /** Choices ignore the first moment after they appear, and keys still held from the reveal, so hurrying can't sell a pigeon. */
 const LOCK = 420;
+/** Hammering keeps them shut, but not for ever: after this long it is somebody trying to press the button. */
+const LOCK_MAX = 1500;
 export function useArrival(root: RefObject<HTMLElement | null>, on: boolean) {
-  const from = useRef(0);
+  const from = useRef(0); const born = useRef(0);
+  const early = () => { const now = performance.now(); return now - from.current <= LOCK && now - born.current < LOCK_MAX; };
   useEffect(() => {
     if (!on) return;
-    from.current = performance.now();
+    from.current = born.current = performance.now();
     const t = setTimeout(() => {
       const el = root.current; if (!el) return;
       if (document.querySelector('[role=dialog]')) return;
-      // Somebody who has gone to look at something else is left there.
-      const at = document.activeElement; if (at && at !== document.body && !el.contains(at)) return;
+      // Somebody who has gone to look at something else is left there. The scene around this one is not something else.
+      const at = document.activeElement; if (at && !at.contains(el) && !el.contains(at)) return;
       (el.querySelector<HTMLElement>('[data-main]') ?? el).focus({ preventScroll: true });
     }, LOCK);
     // Somebody still hammering Space or the screen is still hurrying. Wait until they stop.
-    const early = () => performance.now() - from.current < LOCK;
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
-      const at = e.target as HTMLElement; if (at !== document.body && !root.current?.contains(at)) return;
+      const at = e.target as HTMLElement; const el = root.current; if (el && !at.contains(el) && !el.contains(at)) return;
       if (early()) from.current = performance.now(); else if (!e.repeat) return;
       e.preventDefault(); e.stopPropagation();
     };
@@ -124,7 +129,7 @@ export function useArrival(root: RefObject<HTMLElement | null>, on: boolean) {
     addEventListener('keydown', key, true); addEventListener('pointerdown', tap, true);
     return () => { clearTimeout(t); removeEventListener('keydown', key, true); removeEventListener('pointerdown', tap, true); };
   }, [on]);
-  return (fn: () => void) => () => { if (performance.now() - from.current > LOCK) fn(); };
+  return (fn: () => void) => () => { if (!early()) fn(); };
 }
 
 // ---------------------------------------------------------------- items
@@ -135,7 +140,7 @@ export const any = <T,>(list: readonly T[]): T => list[rand(list.length)]!;
 export const RANK: Record<Rarity, number> = { sock: 0, junk: 1, slaps: 2, ohno: 3, mum: 4 };
 export const rank = (l: LootItem) => RANK[rarityOf(l.item)];
 export const nameOf = (id: ItemId) => ITEM[id]?.name ?? 'A mystery';
-export const poolFor = (rarity: Rarity) => (rarity === 'sock' && game.value.run === 'gloves' ? GLOVES.slice(0, glovesOut(game.value)) : ITEMS_BY_RARITY[rarity]);
+export const poolFor = (rarity: Rarity) => poolNow(game.value, rarity);
 /** A picture for a passing card, drawn from the odds printed on the box. */
 export function filler(from: BoxId): ItemId {
   let x = Math.random() * 100;
@@ -159,13 +164,16 @@ export const printed = (from: BoxId, rarity: Rarity) => `${BOXES[from].odds[RANK
 let passed: ShelfBoxId[] = [];
 export type Next = ShelfBoxId | 'pity' | 'shelf' | 'album';
 /** Where the bright button goes once this lot is dealt with, in words. The rules decide, see `nextStep`. */
-export function another(sell: ReadonlySet<number>): { box: Next; text: string; note?: string } {
+export function another(sell: ReadonlySet<number>): { box: Next; text: string; note?: string; /** It takes this sale to pay for it. */ pays?: boolean } {
   const s = game.value; const { trayFrom } = run(s);
   if (trayFrom && BOXES[trayFrom].price) passed = passedOver(s);
   const n = nextStep(s, sell, passed); const price = `${fmt(priceOf(s, n.box))} lint box`;
   const note = n.full ? `Shelf too full for the ${fmt(n.full.price)} lint box` : n.short ? `${fmt(n.short.lint)} lint short of another ${fmt(n.short.price)} box` : undefined;
   if (n.do === 'pity') return { box: 'pity', text: 'take the pity box' };
-  if (n.do === 'unwrap') return { box: 'shelf', text: 'see what’s behind him', note: 'That’s enough for whoever is under the paper' };
+  if (n.do === 'unwrap') {
+    const pays = run(s).lint < priceOf(s, n.box);
+    return { box: 'shelf', text: 'unwrap a new Dennis', pays, note: pays ? 'That buys a better box' : n.box === 'gamer' ? 'His updates are done' : 'There’s a better box waiting' };
+  }
   if (n.do === 'tidy') return { box: 'album', text: 'make some room', note };
   if (n.box === 'soggy') return { box: 'soggy', text: trayFrom === 'soggy' ? 'take another free box' : 'take the free box', note };
   return { box: n.box, text: trayFrom === n.box ? `take another ${price}` : `take the ${price}`, note };

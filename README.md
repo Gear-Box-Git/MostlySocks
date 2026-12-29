@@ -63,6 +63,12 @@ separate volumes and instant results.
 - Any left sock from a box off the shelf might turn out to be the right one. The chance starts at 1 in 10,000,000, doubles with every 500
   left socks found, and is certain on the 9,000th. The live number is always at the top of the screen.
 
+- Gamer Dennis unwraps after 70 boxes. Some things only start turning up once you have found more left socks, which changes which thing you get
+  and never how rare it is. The Odds page in the game has all of it.
+
+**Age rating: none.** This game has not been classified anywhere and claims no rating. It makes fun of loot boxes, so it contains chance-based
+openings with made-up money. Australia rates simulated gambling R 18+, so a person must check the rules before it is sold or put in an app store.
+
 ## Development
 
 You need Node 22 or newer.
