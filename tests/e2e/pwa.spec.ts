@@ -59,6 +59,14 @@ test('a new version is fetched quietly and used on the next load', async ({ page
   await expect.poll(() => versions(page)).toEqual(['second', 'third']);
 });
 
+test('after a rollback, the version that was live is the one that is kept', async ({ page }) => {
+  await page.goto(site.url); await ready(page); const [first] = await versions(page);
+  for (const [root, says] of [[nextVersion('second'), 'second'], [DIST, 'first'], [nextVersion('third'), 'third']] as const) {
+    site.root = root; await expect.poll(async () => { await page.reload(); return mark(page); }).toBe(says);
+  }
+  await expect.poll(() => versions(page)).toEqual([first, 'third']);
+});
+
 test('a half-finished deploy changes nothing', async ({ page, problems }) => {
   await page.goto(site.url); await ready(page);
   site.root = nextVersion('broken', true);

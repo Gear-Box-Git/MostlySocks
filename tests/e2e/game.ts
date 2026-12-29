@@ -90,7 +90,7 @@ export const settled = (page: Page) => page.waitForFunction(() => document.getAn
 
 /** The few words the tests lean on, all in one place. */
 export const SAYS = {
-  take: /^take it/i, open: /^open it/i, keep: /^keep( no room)?$/i, sell: /^(sell for|let it go)/i, next: /and take (another|the)/i,
+  take: /^take it/i, open: /^open it/i, keep: /^keep( no room)?$/i, sell: /^(sell for|let it go)/i, next: /and (take (another|the)|see what’s behind|make some room)/i,
   keepLot: /^mark all to keep$/i, sellLot: /^mark all to sell$/i, look: /^look through them$/i, askRaccoon: /raccoon/i, sellUnopened: /^sell unopened/i,
   deeper: /deeper/i, keepIdea: /^keep it/i,
 };

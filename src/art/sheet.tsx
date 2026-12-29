@@ -9,7 +9,7 @@ import { Burst, C, ConfettiPiece, Dennis, Hand, Icon, ICON_NAMES, ItemArt, LidLi
 const q = new URLSearchParams(location.search), page = q.get('p') ?? 'dennis';
 if (!q.has('move')) document.documentElement.classList.add('reduced-motion');
 const SKINS: DennisSkin[] = ['soggy', 'nice', 'gamer', 'corporate', 'idea', 'pity', 'tiny'];
-const MOODS: DennisMood[] = ['meh', 'happy', 'wow', 'sulk', 'burp', 'suspicious', 'sleepy', 'tender'];
+const MOODS: DennisMood[] = ['meh', 'happy', 'grin', 'wow', 'sulk', 'burp', 'suspicious', 'sleepy', 'tender'];
 const Card = ({ id, w = 130, lam }: { id: string; w?: number; lam?: boolean }) => <div style={{ width: `${w}px`, background: C.cream, borderRadius: '10px', paddingBottom: '4px', font: '11px Titan One', textAlign: 'center', color: C.ink }}><ItemArt id={id} size={w} laminated={lam} />{id}</div>;
 const Grid = ({ children, bg = C.yellow }: { children: ComponentChildren; bg?: string }) => <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', padding: '10px', background: bg, alignItems: 'end' }}>{children}</div>;
 

@@ -1,19 +1,19 @@
 /** The machine itself and its lever. The lever can be dragged, clicked, or pulled for you by the big button. */
-import type { Ref } from 'preact';
+import type { ComponentChildren, Ref } from 'preact';
 import { useEffect, useImperativeHandle, useRef, useState } from 'preact/hooks';
 import { RegretMachine } from '../../art';
 import { audio } from '../../audio';
 
 export interface Rig { pull: () => void; mouth: () => DOMRect; chute: () => DOMRect; swallow: () => void }
 export interface RigProps {
-  rig: Ref<Rig>; ready: boolean; busy: boolean; done: boolean; label: string; big: boolean; still: boolean;
-  /** The lever reached the bottom with ten things in the funnel. */ onPull: () => void;
+  /** The last thing fed, still poking out. */ peek?: ComponentChildren; rig: Ref<Rig>; ready: boolean; busy: boolean; done: boolean; label: string; big: boolean; still: boolean;
+  /** The lever reached the bottom with ten things in the funnel. False if it was refused, and the lever comes back up. */ onPull: () => boolean;
   /** Somebody tried it too early. */ onStuck: () => void;
 }
 /** How far down the lever has to be hauled before it gives, as a part of the machine's height. */
 const TRAVEL = 0.34;
 
-export function MachineRig({ rig, ready, busy, done, label, big, still, onPull, onStuck }: RigProps) {
+export function MachineRig({ peek, rig, ready, busy, done, label, big, still, onPull, onStuck }: RigProps) {
   const [pull, setPull] = useState(0); const el = useRef<HTMLDivElement>(null); const mouth = useRef<HTMLDivElement>(null); const chute = useRef<HTMLDivElement>(null);
   const grab = useRef<{ y: number; raw: number; tick: number; given: boolean } | null>(null); const waits = useRef<number[]>([]); const working = useRef(false);
   const later = (f: () => void, ms: number) => waits.current.push(window.setTimeout(f, ms));
@@ -21,7 +21,7 @@ export function MachineRig({ rig, ready, busy, done, label, big, still, onPull, 
   // It climbs back up by itself once the machine has had its say.
   useEffect(() => { if (!busy) { working.current = false; setPull(0); } }, [busy]);
 
-  const give = () => { working.current = true; setPull(1); onPull(); };
+  const give = () => { working.current = true; setPull(1); if (!onPull()) { working.current = false; later(() => setPull(0), 130); } };
   const stuck = () => {
     setPull(0.14); later(() => setPull(0), 130); onStuck();
     if (!still) el.current?.animate([{ transform: 'none' }, { transform: 'rotate(1.2deg)' }, { transform: 'rotate(-.8deg)' }, { transform: 'none' }], { duration: 240 });
@@ -60,7 +60,7 @@ export function MachineRig({ rig, ready, busy, done, label, big, still, onPull, 
   return (
     <div class={`mc-rig${busy ? ' mc-busy' : ''}`} ref={el}>
       <RegretMachine lever={pull} lamp={busy ? 'busy' : done ? 'done' : 'idle'} label={label} bigFunnel={big} />
-      <div class="mc-mouth" ref={mouth} aria-hidden="true" /><div class="mc-chute" ref={chute} aria-hidden="true" />
+      <div class="mc-mouth" ref={mouth} aria-hidden="true">{peek}</div><div class="mc-chute" ref={chute} aria-hidden="true" />
       {/* The same as the button below, for hands. Keys and screen readers get the button. */}
       <div class="mc-lever" aria-hidden="true" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { grab.current = null; setPull(0); }} />
     </div>

@@ -21,6 +21,12 @@ export function SaveNotice({ place }: { place: 'title' | 'settings' }) {
   const file = (text: string) => { saveFile(new Blob([text], { type: 'text/plain' }), `mostly-socks-old-save-${new Date().toISOString().slice(0, 10)}.txt`); setSaid('Saved with your downloads.'); };
   const sum = (k: KeptSave) => (k.opens ? `${fmt(boxesOpened(k.opens))} boxes opened` : `${fmt(Math.max(1, Math.round(k.text.length / 1000)))} kB of it`);
   const first = list[0];
+  const act = (k: KeptSave, what: 'use' | 'drop') => {
+    const ok = backup[what](k); setAsk(null);
+    const t = what === 'drop' ? (ok ? 'Gone.' : 'Your browser wouldn’t let go of it.')
+      : ok ? 'That’s your save now.' : 'There’s no room to keep both, so nothing has changed. Copy the old save, then bring it back in Settings. That puts it in place of the one you have now.';
+    setSaid(ok ? '' : t); announce(t);
+  };
   return (
     <div class={cx('savenote', `savenote-${place}`)} role="alert">
       <b>{held ? 'Nothing is being saved yet' : stuck ? 'Your game isn’t being saved' : why ? 'Your save would not open' : first?.opens ? 'Your old save opens again' : 'An old save is being kept'}</b>
@@ -43,7 +49,7 @@ export function SaveNotice({ place }: { place: 'title' | 'settings' }) {
         <Modal title={ask.what === 'use' ? 'Play the old save?' : 'Let the old save go?'} onClose={() => setAsk(null)}>
           <p>{ask.what === 'use' ? `It has ${sum(ask.k)}. ${boxesOpened(game.value) ? 'The game you have now is kept in its place, so you can swap back.' : ''}` : 'It can’t be opened here, but a copy might open somewhere else. Once it’s gone, it’s gone.'}</p>
           <p class="savenote-row"><Button data-autofocus onClick={() => setAsk(null)}>Leave it</Button>
-            <Button tone={ask.what === 'use' ? 'lime' : 'red'} onClick={() => { backup[ask.what](ask.k); setAsk(null); announce(ask.what === 'use' ? 'That’s your save now.' : 'Gone.'); }}>{ask.what === 'use' ? 'Play it' : 'Let it go'}</Button></p>
+            <Button tone={ask.what === 'use' ? 'lime' : 'red'} onClick={() => act(ask.k, ask.what)}>{ask.what === 'use' ? 'Play it' : 'Let it go'}</Button></p>
         </Modal>
       )}
     </div>

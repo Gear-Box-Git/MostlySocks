@@ -2,7 +2,7 @@
 .shelf-room{position:absolute;left:0;top:0;width:100%;height:62%;z-index:0}
 .shelf-top{position:relative;z-index:3;display:flex;align-items:center;gap:12px;padding:10px 16px 0}
 .shelf-top h1{margin-left:auto;font-size:clamp(1.35rem,6vw,2.6rem);white-space:nowrap}
-.shelf-pity{width:128px;font:800 .85rem/1.2 var(--body)}.shelf-pity .meter{height:14px;padding:3px;margin-top:3px;border-radius:7px}
+.shelf-pity{width:128px;font:800 .85rem/1.2 var(--body)}.shelf-pity .meter{height:14px;padding:3px;margin-top:3px;border-radius:7px;background:#fff3dc;box-shadow:inset 0 0 0 2px var(--ink)}
 /* the shelf itself */
 .shelf-row{position:relative;z-index:1;min-height:0}
 .shelf-row::before{content:"";position:absolute;inset:auto 0 0;height:var(--wood);background:#9a5828;border-top:var(--lip) solid #6f3f1c}
@@ -16,6 +16,7 @@
 .shelf-box.is-on::before{content:"";position:absolute;inset:0 -28%}
 .shelf-dennis{--w:min(200cqw,122cqh);position:absolute;left:50%;bottom:0;width:var(--w);margin-left:calc(var(--w)/-2);transform:translateY(5%) scale(var(--shy));transform-origin:50% 94%;transition:transform .28s cubic-bezier(.2,1.6,.5,1)}.shelf-box.is-on{z-index:2}
 .shelf-burst{position:absolute;left:50%;bottom:8%;width:min(220cqw,150cqh);translate:-50% 18%;animation:shelf-burst .6s cubic-bezier(.2,1.6,.5,1)}
+.shelf-aura{position:absolute;left:50%;bottom:-4%;width:96%;translate:-50% 0}.shelf-aura+.shelf-body{position:relative}
 .shelf-coon{position:absolute;right:4px;bottom:calc(var(--wood) - 12px);width:min(23%,150px);z-index:4;pointer-events:none;animation:shelf-coon .4s cubic-bezier(.2,1.4,.5,1)}
 .is-on .shelf-dennis{transform:translateY(5%) scale(1)}
 .shelf-box:active .shelf-body{transform:scale(1.04,.94)}
@@ -79,7 +80,11 @@
 @media (min-width:860px) and (min-height:520px),(max-height:519px) and (orientation:landscape){
 .shelf-sad{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}.shelf-sadbar{grid-column:1/-1}.shelf-sadfoot{align-self:end;justify-self:start;padding-bottom:6%}.shelf-sadscene{grid-row:2;overflow:visible}
 .shelf-sadsay{left:80%;right:-70%;bottom:58%;justify-items:start}.shelf-sadsay .says{padding:20px 40px;font-size:1.3rem}.shelf-sadsay h2{font-size:2rem}.shelf-saddennis{--w:min(76cqw,96cqh);bottom:4%}}
-@media (max-height:519px) and (orientation:landscape){.shelf-saddennis{left:34%}.shelf-sadsay{left:60%;right:-10%;bottom:52%}.shelf-say{top:6px}.shelf-say .says{font-size:.86rem;line-height:1.22;padding:6px 12px}.shelf-sadsay .says{padding:6px 18px;font-size:.95rem}.shelf-sadsay h2{font-size:1.2rem}.shelf-sadfoot{padding-bottom:8px}}
+/* desktop: he is big, the bubble is at his face, and the button is right under it */
+@media (min-width:860px) and (min-height:520px){.shelf-sadscene{overflow:visible}.shelf-saddennis{--w:min(112cqw,124cqh);left:52%;bottom:5%}
+.shelf-sadsay{left:calc(52% + min(112cqw,124cqh)*.36);right:-92%;bottom:max(52%,226px);justify-items:start}.shelf-sadsay .says{padding:30px 48px 32px;font:400 1.6rem/1.25 var(--display);width:min(100%,500px);max-width:none;border-radius:26px;text-align:center}.shelf-sadsay h2{font-size:3.6rem;margin-bottom:8px}.shelf-sadsay .says-tail{left:22px!important;top:calc(100% - 9px);margin:0;width:50px;height:55px;rotate:22deg}
+.shelf-sad .shelf-sadfoot{justify-self:start;margin-left:calc(min(112cqw,124cqh)*0 + 6%);padding:0 0 4%;width:min(88%,440px)}}
+@media (max-height:519px) and (orientation:landscape){.shelf-saddennis{left:34%}.shelf-sadsay{left:60%;right:-10%;bottom:60%}.shelf-say{top:6px}.shelf-say .says{font-size:.86rem;line-height:1.22;padding:6px 12px}.shelf-sadsay .says{padding:6px 18px;font-size:.95rem}.shelf-sadsay h2{font-size:1.2rem}.shelf-sadfoot{padding-bottom:8px}}
 @media (min-height:641px) and (max-width:859px){.large-text .shelf-odds li{gap:5px}.large-text .shelf-odds .rarity b{font-size:.72rem}.large-text .shelf-odds strong{font-size:.84rem}}
 @media (max-height:519px) and (orientation:landscape){.shelf-under:has(.shelf-full) :is(.shelf-facts,.shelf-goal){display:none}.shelf-full{font-size:.84rem;line-height:1.2}}
 /* zoomed right in, or a very small window: one column that scrolls */

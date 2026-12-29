@@ -21,6 +21,9 @@ export const RARITY: Record<Rarity, RarityDef> = {
 export const RIGHT_SOCK = { baseOneIn: 10_000_000, doubleEvery: 500, guaranteedAt: 9000 } as const;
 /** Mostly Gloves is the same joke, told faster. */
 export const RIGHT_GLOVE = { baseOneIn: 1_000_000, doubleEvery: 60, guaranteedAt: 1080 } as const;
+/** Glove designs about at the start of Mostly Gloves, and how many left gloves bring in the next one. Which rarity comes up has nothing to do with it. */
+export const GLOVES_FIRST = 6;
+export const GLOVES_EVERY = 60;
 /** Lint found in the fingers of the first glove, so the second run starts at the top of the shelf. */
 export const GLOVE_GIFT = 6000;
 /** Presents for Dennis can be bought once this many upgrades are owned. */

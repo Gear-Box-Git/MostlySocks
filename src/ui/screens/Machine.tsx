@@ -26,7 +26,7 @@ export function MachineScreen() {
   const count = (r: Rarity) => free.reduce((n, l) => n + (rarityOf(l.item) === r ? 1 : 0), 0);
   const [rarity, setRarity] = useState<Rarity>(() => FEEDABLE.find((r) => count(r) >= FEED) ?? 'sock');
   const [fed, setFed] = useState<LootItem[]>([]); const [got, setGot] = useState<Traded | null>(null);
-  const [note, setNote] = useState(''); const [noise, setNoise] = useState('???'); const [rules, setRules] = useState(false);
+  const [note, setNote] = useState(''); const [noise, setNoise] = useState('???'); const [peek, setPeek] = useState<LootItem | null>(null); const [rules, setRules] = useState(false);
   const rig = useRef<Rig>(null); const cells = useCells(); const root = useRef<HTMLDivElement>(null); const lift = useRef<HTMLDivElement>(null);
   const waits = useRef<number[]>([]); const held = useRef<typeof toasts.value>([]); const last = useRef<Traded | null>(null); const fedNow = useRef(fed); fedNow.current = fed;
   const later = (f: () => void, ms: number) => { waits.current.push(window.setTimeout(f, ms)); };
@@ -52,9 +52,9 @@ export function MachineScreen() {
   const kept = shelf.filter((l) => (l.fav || l.gift) && rarityOf(l.item) === rarity).length;
 
   // ------------------------------------------------------------------ feeding
-  /** The picture arcs over to the funnel, then sinks behind its lip. */
-  const fly = (from: Element | null, delay = 0) => {
-    const layer = lift.current, svg = from?.querySelector('svg'); if (still || !layer || !svg || !rig.current) { audio.sfx('feed', { delay: delay / 1000 }); return; }
+  /** The picture arcs over to the funnel and lands behind its lip. */
+  const fly = (item: LootItem, from: Element | null, delay = 0) => {
+    const layer = lift.current, svg = from?.querySelector('svg'); if (still || !layer || !svg || !rig.current) { setPeek(item); audio.sfx('feed', { delay: delay / 1000 }); return; }
     const a = svg.getBoundingClientRect(), m = rig.current.mouth(), o = layer.getBoundingClientRect(), size = m.width * 0.62;
     const d = document.createElement('div'); d.className = 'mc-fly'; d.append(svg.cloneNode(true)); d.style.width = d.style.height = `${size}px`;
     const x0 = a.left + a.width / 2 - size / 2 - o.left, y0 = a.top + a.height / 2 - size / 2 - o.top, x1 = m.left + m.width / 2 - size / 2 - o.left, y1 = m.bottom - size * 1.15 - o.top;
@@ -65,32 +65,32 @@ export function MachineScreen() {
       { transform: `translate(${x1}px,${y1}px) scale(1) rotate(${turn}deg)` }], { duration: 380, delay, fill: 'both' });
     later(() => audio.sfx('feed', { pitch: 0.92 + Math.random() * 0.2 }), delay + 120);
     go1.onfinish = () => {
-      const hole = document.querySelector('.mc-mouth'); if (!hole) { d.remove(); return; }
-      hole.append(d); const from = m.height - size * 1.15, at = (m.width - size) / 2; go1.cancel();
-      const go2 = d.animate([{ transform: `translate(${at}px,${from}px) rotate(${turn}deg)` }, { transform: `translate(${at}px,${m.height + 6}px) rotate(${turn * 1.3}deg)` }], { duration: 170, easing: 'ease-in', fill: 'both' });
-      go2.onfinish = () => { d.remove(); rig.current?.swallow(); };
+      // It pushes the one before it down, and stays poking out until the next one or the lever.
+      d.remove(); rig.current?.swallow(); if (fedNow.current.some((l) => l.uid === item.uid)) setPeek(item);
     };
   };
   const cell = (key: string) => [...(cells.current?.querySelectorAll('[data-stack]') ?? [])].find((c) => (c as HTMLElement).dataset.stack === key) ?? null;
   const feed = (k: Stack) => {
     const f = fedNow.current; const l = [...k.loot].reverse().find((x) => !f.some((y) => y.uid === x.uid)); if (!l || phase !== 'load') return;
     if (f.length >= FEED) { audio.sfx('refuse'); setNote('It’s full. Ten is all it can chew.'); announce('The funnel is full.'); return; }
-    const now = [...f, l]; fedNow.current = now; setFed(now); fly(cell(k.key));
+    const now = [...f, l]; fedNow.current = now; setFed(now); fly(l, cell(k.key));
     const only = owned.get(l.item) === 1; const text = only ? `That was your only ${k.name}. It’s still in the album.` : '';
     setNote(text); announce(`${k.name} in. ${now.length} of ${FEED}. ${text}${now.length === FEED ? ` ${dealFor(now)}` : ''}`);
     if (now.length === 1) raccoonLine('feed');
   };
+  useEffect(() => { if (!fed.length) setPeek(null); }, [fed.length]);
   const back = (k: Stack) => {
     const l = [...fed].reverse().find((x) => k.loot.some((y) => y.uid === x.uid)); if (!l) return;
-    setFed(fed.filter((x) => x !== l)); audio.sfx('back'); announce(`${k.name} back out. ${fed.length - 1} of ${FEED}.`); setNote('');
+    const rest = fed.filter((x) => x !== l); fedNow.current = rest; setFed(rest); setPeek(rest.at(-1) ?? null); audio.sfx('back'); announce(`${k.name} back out. ${fed.length - 1} of ${FEED}.`); setNote('');
     // Its own button may be about to vanish.
     requestAnimationFrame(() => { if (document.activeElement === document.body) (cell(k.key) as HTMLElement | null)?.focus(); });
   };
-  const empty = () => { setFed([]); setNote(''); audio.sfx('back'); announce('Funnel emptied. Nothing was lost.'); requestAnimationFrame(() => cells.current?.querySelector<HTMLElement>('[data-cell]')?.focus()); };
+  const empty = () => { fedNow.current = []; setFed([]); setPeek(null); setNote(''); audio.sfx('back'); announce('Funnel emptied. Nothing was lost.'); requestAnimationFrame(() => cells.current?.querySelector<HTMLElement>('[data-cell]')?.focus()); };
   const fill = () => {
     const uids = feedPick(s, rarity); if (!uids.length) { audio.sfx('refuse'); return; }
     const ten = uids.map((u) => shelf.find((l) => l.uid === u)!); setFed(ten);
-    ten.forEach((l, i) => { const k = stacks.find((x) => x.loot.includes(l)); if (k && !inside.has(l.uid)) fly(cell(k.key), i * 65); });
+    fedNow.current = ten; if (inside.has(ten.at(-1)!.uid)) setPeek(ten.at(-1)!);
+    ten.forEach((l, i) => { const k = stacks.find((x) => x.loot.includes(l)); if (k && !inside.has(l.uid)) fly(l, cell(k.key), i * 65); });
     const lone = new Set(ten.filter((l) => owned.get(l.item) === ten.filter((x) => x.item === l.item).length).map((l) => l.item));
     const text = lone.size ? `It took the ten worth least. That includes ${lone.size === 1 ? `your last ${ITEM[[...lone][0]!]?.name}` : `the last of ${lone.size} things you own`}.` : 'It took the ten worth least.';
     setNote(text); announce(`${text} ${dealFor(ten)} Ready for the lever.`); raccoonLine('feed');
@@ -99,17 +99,17 @@ export function MachineScreen() {
   const choose = (r: Rarity) => { if (r === rarity) return; audio.sfx('tap'); setRarity(r); setFed([]); setNote(fed.length ? 'One sort at a time, so the funnel was emptied. Nothing was lost.' : ''); };
 
   // ------------------------------------------------------------------ the lever
-  const pulled = () => {
+  const pulled = (): boolean => {
     // Settled and saved now. Everything after this line is noise.
     const before = toasts.value; const events = dispatch({ type: 'trade', uids: fedNow.current.map((l) => l.uid) });
     held.current = toasts.value.filter((t) => !before.includes(t)); toasts.value = before;
     const t = events.find((e): e is Traded => e.type === 'traded');
     if (!t) {
       const why = refused(events)?.reason; audio.sfx('refuse');
-      setNote(why === 'shelf-full' ? 'There’s no room for what comes out. Sell a thing or two first.' : 'It coughed them back up. Try another ten.'); setFed([]); return;
+      setNote(why === 'shelf-full' ? 'There’s no room for what comes out. Sell a thing or two first.' : 'It coughed them back up. Try another ten.'); setFed([]); return false;
     }
     last.current = t; setNote(''); setPhase('run'); hush();
-    if (still || s.settings.quickReveals) { later(finish, still ? 500 : 150); return; }
+    if (still || s.settings.quickReveals) { later(finish, still ? 500 : 150); return true; }
     audio.sfx('machineRun', { delay: 0.25 });
     const shake = root.current?.querySelector('.mc-rig');
     shake?.animate([{ transform: 'none' }, { transform: 'translateY(10px) scale(1.04,.94)' }, { transform: 'translateY(-14px) rotate(-2deg)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
@@ -120,7 +120,7 @@ export function MachineScreen() {
       shake?.animate([{ transform: 'none' }, { transform: `translate(${-p / 2}px,${-p}px) rotate(${-1.5 - i}deg)` }, { transform: `translate(${p / 2}px,3px) scale(1.05,.93) rotate(${1 + i}deg)` }, { transform: `translateY(${-p / 3}px)` }, { transform: 'none' }], { duration: 260 });
     }, ms));
     later(() => { setNoise(t.got.length > 1 ? 'TWO!' : 'DONE'); audio.sfx('machineDing'); }, 2050);
-    later(finish, 2350);
+    later(finish, 2350); return true;
   };
   function finish() {
     const t = last.current; if (!t) return; hush(); setNoise('???'); setGot(t); setPhase('result'); audio.fanfare(t.rarity);
@@ -148,11 +148,11 @@ export function MachineScreen() {
           aria-label={`Feed in ${k.name}${k.laminated ? ', laminated' : ''}. ${only ? 'Your only one' : `${left} left`}. ${fmt(k.value)} lint${k.mult > 1 ? `, times ${k.mult}` : ''}.${n ? ` ${n} fed in.` : ''}`}>
           {art.get(k.key)}
           <span class="mc-name">{k.name}</span>
-          {left > 0 && !only && <span class="mc-left">×{fmt(left)}</span>}
+          {left > 1 && <span class="mc-left">{fmt(left)} left</span>}
           {only && left > 0 && <span class="mc-only">Only one</span>}
-          <span class={cx('mc-foot', `r-${k.rarity}`)}><span aria-hidden="true">{RARITY[k.rarity].symbol}</span>{fmt(k.value)}{k.mult > 1 && <small>×{k.mult}</small>}</span>
+          <span class={cx('mc-foot', `r-${k.rarity}`)}>{n > 0 && <b class="mc-in">✓{n > 1 && n}</b>}<span aria-hidden="true">{RARITY[k.rarity].symbol}</span>{fmt(k.value)}{k.mult > 1 && <small>×{k.mult}</small>}</span>
         </button>
-        {n > 0 && <button type="button" class="mc-back" onClick={() => back(k)} aria-label={`Take one ${k.name} back out. ${n} in`}>Take out{n > 1 ? ` (${n})` : ''}</button>}
+        {n > 0 && <button type="button" class="mc-back" onClick={() => back(k)} aria-label={`Take one ${k.name} back out. ${n} in`}><span aria-hidden="true" /></button>}
       </li>
     );
   }), [stacks, inside, owned, phase, desktop]);
@@ -178,7 +178,7 @@ export function MachineScreen() {
         </div>
       </section>
       <section class="mc-stage" aria-label="The machine">
-        <MachineRig rig={rig} ready={full && phase === 'load'} busy={phase === 'run'} done={noise === 'DONE' || noise === 'TWO!'} label={phase === 'run' ? noise : '???'} big={has(s, 'bulkFeed')} still={still} onPull={pulled}
+        <MachineRig rig={rig} peek={peek && <span class={cx('mc-peek', phase === 'run' && 'is-down')} key={peek.uid}><ItemArt id={peek.item} laminated={peek.laminated} /></span>} ready={full && phase === 'load'} busy={phase === 'run'} done={noise === 'DONE' || noise === 'TWO!'} label={phase === 'run' ? noise : '???'} big={has(s, 'bulkFeed')} still={still} onPull={pulled}
           onStuck={() => { audio.sfx('refuse'); setNote(`It won’t budge. ${FEED - fed.length} more to go.`); }} />
         <div class="mc-guard">
           <div class="mc-bubble">{talk}<span class="mc-tail"><SpeechTail /></span></div>

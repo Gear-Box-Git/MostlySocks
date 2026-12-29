@@ -6,8 +6,9 @@ import { ItemArt, Rays } from '../../art';
 import { audio } from '../../audio';
 import { game } from '../../app/store';
 import { Button, announce, cx, useReducedMotion } from '../kit';
+import { SHARE_SAID, shareImage } from '../share';
 import { Clock, Confetti, nameOf, printed, speed, throwConfetti, useArrival, useHurry } from './RevealKit';
-import { mumSays, notice } from './RevealWords';
+import { crowd, mumSays, notice } from './RevealWords';
 
 /** `count` is how many of them came at once. */
 interface Props { loot: LootItem; from: BoxId; count?: number; onDone: () => void }
@@ -16,7 +17,7 @@ export const Big = (p: Props) => (rarityOf(p.loot.item) === 'mum' ? <Mum {...p} 
 function OhNo({ loot, count = 1, onDone }: Props) {
   const root = useRef<HTMLDivElement>(null); const clock = useRef<Clock>(undefined); const over = useRef(false);
   const reduced = useReducedMotion();
-  const [words] = useState(() => (count > 2 ? `There are ${count} of them. At once.` : notice()));
+  const [words] = useState(() => (count > 2 ? crowd(count) : notice()));
   const finish = () => { if (over.current) return; over.current = true; onDone(); };
   useLayoutEffect(() => {
     const c = (clock.current = new Clock(speed())); const el = root.current!; const q = (s: string) => el.querySelector(s);
@@ -54,7 +55,8 @@ const Bell = () => (
 function Mum({ loot, from, onDone }: Props) {
   const root = useRef<HTMLDivElement>(null); const paper = useRef<HTMLDivElement>(null); const clock = useRef<Clock>(undefined);
   const reduced = useReducedMotion();
-  const [still, setStill] = useState(false);
+  const [still, setStill] = useState(false); const [said, setSaid] = useState('');
+  const share = async () => { setSaid('Drawing it…'); setSaid(SHARE_SAID[await shareImage({ kind: 'item', item: loot.item, note: `${printed(from, 'mum')} chance. ${says}`, laminated: loot.laminated })]); };
   const still_ = useRef(false);
   const settle = () => { if (!still_.current) { still_.current = true; setStill(true); } };
   const skip = () => { clock.current?.stop(); settle(); };
@@ -98,7 +100,7 @@ function Mum({ loot, from, onDone }: Props) {
         <p>{CERTIFICATES[loot.item] ?? 'This is to certify that it happened, and that you were there.'}</p>
         <small>Signed, D. Box</small><span class="rv-seal" aria-hidden="true">Real<br />thing</span>
       </div>
-      <div class={cx('rv-mum-go', !still && 'is-wait')}><Button tone="lime" data-main onClick={safe(onDone)}>I’ll ring her now</Button></div>
+      <div class={cx('rv-mum-go', !still && 'is-wait')}><p class="rv-said" role="status">{said}</p><Button onClick={safe(share)}>Share the picture</Button><Button tone="lime" data-main onClick={safe(onDone)}>I’ll ring her now</Button></div>
       {!still && <SkipButton onSkip={skip} />}
     </div>
   );

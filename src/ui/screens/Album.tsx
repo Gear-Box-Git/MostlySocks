@@ -9,6 +9,7 @@ import { Icon, ItemArt } from '../../art';
 import { audio } from '../../audio';
 import { dispatch, game, go, line, refused, say } from '../../app/store';
 import { Button, Meter, Modal, RarityMark, announce, cx, fmt, rarityName, useArrival, useLayout } from '../kit';
+import { SHARE_SAID, shareImage } from '../share';
 import { rank, stackUp, useCells, type Stack } from './AlbumParts';
 import './Album.css';
 
@@ -24,12 +25,14 @@ const SORTS: Record<Sort, [string, (a: Stack, b: Stack) => number]> = {
 const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 const labelMaker = UPGRADES.find((u) => u.effect.kind === 'bulkSell')?.name ?? 'an upgrade';
 /** Kept while the game is open, so coming back lands where you were. */
-let lastView: View = 'shelf';
+let lastView: View | null = null;
 
 export function AlbumScreen() {
-  const [view, setView] = useState<View>(lastView); lastView = view;
   const tabs = useRef<HTMLDivElement>(null); const body = useRef<HTMLDivElement>(null);
-  const s = game.value; const found = ITEMS.filter((i) => s.album[i.id]).length;
+  const s = game.value;
+  // With nothing on the shelf, the things already found are the better welcome.
+  const [view, show] = useState<View>(() => lastView ?? (run(s).shelf.length ? 'shelf' : 'found')); const setView = (v: View) => { lastView = v; show(v); };
+  const found = ITEMS.filter((i) => s.album[i.id]).length;
   const count: Record<View, string> = { shelf: `${shelfUsed(s)} of ${shelfCap(s)}`, found: `${found} of ${ITEMS.length}`, sets: `${s.setsDone.length} of ${SETS.length}` };
   useEffect(() => { body.current?.scrollTo(0, 0); }, [view]);
   const move = (e: KeyboardEvent) => {
@@ -263,7 +266,8 @@ function Collection() {
 
 // ---------------------------------------------------------------- sets
 function Sets() {
-  const s = game.value;
+  const s = game.value; const [said, setSaid] = useState({ id: '', text: '' });
+  const share = async (x: { id: string; name: string; items: readonly string[] }) => { setSaid({ id: x.id, text: 'Drawing it…' }); const r = await shareImage({ kind: 'set', name: x.name, items: x.items }); setSaid({ id: x.id, text: SHARE_SAID[r] }); };
   const list = useMemo(() => [...(s.run === 'gloves' ? [GLOVE_SET] : []), ...SETS].map((x) => { const p = setProgress(s, x.id); return { x, ...p, done: x === GLOVE_SET ? p.have === p.of : s.setsDone.includes(x.id) }; }), [s.album, s.setsDone, s.run]);
   return (
     <div class="al-main al-setpage">
@@ -277,6 +281,7 @@ function Sets() {
           })}</ul>
           <div class="al-prog"><Meter value={have} max={of} label={`${x.name}: ${have} of ${of} pieces`} colour={done ? 'var(--lime)' : 'var(--pink)'} /><b>{have} of {of}</b></div>
           <p class="al-perk">{done ? <Icon name="tick" size={18} /> : <Icon name="lock" size={18} />}<span><b>{done ? 'Perk on: ' : 'Perk: '}</b>{x.perkText}</span></p>
+          {done && <div class="al-share"><Button onClick={() => share(x)} aria-label={`Share the picture of ${x.name}`}>Share the picture</Button><p role="status">{said.id === x.id ? said.text : ''}</p></div>}
         </li>
       ))}</ul>
     </div>

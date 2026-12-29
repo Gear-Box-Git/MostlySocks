@@ -16,7 +16,7 @@ let last: ShelfBoxId = 'soggy';
 let greeted = false;
 let nearSaid = false;
 
-const MOOD: Record<ShelfBoxId, DennisMood> = { soggy: 'meh', nice: 'happy', gamer: 'wow', corporate: 'meh' };
+const MOOD: Record<ShelfBoxId, DennisMood> = { soggy: 'meh', nice: 'happy', gamer: 'grin', corporate: 'meh' };
 const seenKey = (b: ShelfBoxId) => `box-${b}`;
 const isShown = (b: ShelfBoxId) => { const g = game.value; return b === 'soggy' || g.seen.includes(seenKey(b)) || g.stats.opened[b] > 0; };
 const priceText = (n: number) => (n ? `${fmt(n)} lint` : 'Free');
@@ -153,6 +153,7 @@ export function ShelfScreen() {
         <span class="shelf-stand">
           {fresh === b && <span class="shelf-burst"><Burst colour="#fff3dc" spin={!reduced} /></span>}
           <span class={cx('shelf-dennis', b === 'soggy' && busy && 'is-shuffling')}>
+            {seen && b === 'nice' && <span class="shelf-aura"><Burst colour="#ffb000" spin={!reduced} /></span>}
             <span class="shelf-body" ref={on ? body : undefined}>
               {seen ? <Dennis skin={b} mood={mood} open={b === 'gamer' && !dear} talking={speaking} look={on ? 0 : Math.sign(at - i) * 0.7}
                 stickers={b === 'soggy' ? s.stickers : undefined} /> : <Parcel n={i} />}

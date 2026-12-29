@@ -28,6 +28,8 @@ interface Face {
 const FACES: Record<DennisMood, Face> = {
   meh: { rx: 23, ry: 20, l: [0.02, -0.08], r: [-0.12, 0.02], pupil: 8.5, py: 4, shut: 0, open: -8 },
   happy: { rx: 23, ry: 23, cheek: 0.42, bl: [31, 6], br: [31, 6], pupil: 10, py: -2, shut: 7, open: 4 },
+  /** Plain delight: wide eyes, no brows, a mouth like half a plate. */
+  grin: { rx: 23, ry: 25.5, pupil: 9, shut: 14, open: 10 },
   wow: { rx: 23, ry: 27, bl: [35, 5], br: [37, 5], pupil: 8, shut: 17, open: 14 },
   sulk: { rx: 22, ry: 20, l: [0.18, -0.42], r: [0.18, -0.42], bl: [22, 16], br: [22, 16], pupil: 8.5, px: -5, py: 7, shut: -3, open: -30 },
   burp: { rx: 0, ry: 0, bl: [20, -10], br: [20, -10], pupil: 0, shut: 24, open: 20 },
@@ -87,7 +89,7 @@ function Mouth({ mood, line, talking, tongue, skin }: { mood: DennisMood; line: 
       <path d={`M${MX} 30V104`} stroke={C.pinkDark} stroke-width="5" stroke-linecap="round" /></g>;
   }
   if (talking) {
-    const smile = mood === 'happy' || mood === 'wow' || mood === 'tender';
+    const smile = mood === 'happy' || mood === 'grin' || mood === 'wow' || mood === 'tender';
     return <g transform={`translate(${MX} 24)`}><g class="a-talk">{smile
       ? <><path d="M-28 0Q0 5 28 0Q30 34 0 36Q-30 34 -28 0Z" fill="#1c0d03" /><path d="M-17 27Q0 13 17 27Q9 35 0 36Q-9 35 -17 27Z" fill={C.pink} /></>
       : <><path d="M-22 6Q-20 -2 0 -2Q20 -2 22 6Q24 30 0 31Q-24 30 -22 6Z" fill="#1c0d03" /><path d="M-13 25Q0 14 13 25Q7 30.500 0 31Q-7 30.500 -13 25Z" fill={C.pink} /></>}</g></g>;
@@ -96,6 +98,7 @@ function Mouth({ mood, line, talking, tongue, skin }: { mood: DennisMood; line: 
   const stroke = { fill: 'none', stroke: lip, 'stroke-width': 6.5, 'stroke-linecap': 'round' as const, 'stroke-linejoin': 'round' as const };
   switch (mood) {
     case 'happy': return <g><path d="M-37 23Q-3 31 31 23Q33 60 -3 62Q-39 60 -37 23Z" fill="#1c0d03" /><path d="M-32 25.500Q-3 31.500 26 25.500L25 32Q-3 37 -31 32Z" fill={C.white} /><path d="M-23 52Q-3 36 17 52Q9 61.500 -3 62Q-15 61.500 -23 52Z" fill={C.pink} /></g>;
+    case 'grin': return <g><path d="M-37 21Q-38 16 -32 16.500Q-3 21 26 16.500Q32 16 31 21Q32 65 -3 66Q-38 65 -37 21Z" fill="#1c0d03" /><path d="M-24 56Q-3 34 18 56Q10 65.500 -3 66Q-16 65.500 -24 56Z" fill={C.pink} /></g>;
     case 'wow': return <g><path d="M-34 27Q-32 14 -3 14Q26 14 28 27Q36 68 -3 70Q-42 68 -34 27Z" fill="#1c0d03" /><path d="M-26 60Q-3 38 20 60Q12 69 -3 70Q-18 69 -26 60Z" fill={C.pink} /></g>;
     case 'sulk': return <g><path d="M-27 43Q-3 20 21 43" {...stroke} /><path d="M-13 51Q-3 46 7 51" {...stroke} stroke-width="4.500" /></g>;
     case 'burp': return <g><path d="M-25 34C-27 16 21 16 19 34C24 60 -30 60 -25 34Z" fill="#1c0d03" /><path d="M-15 47Q-3 36 9 47Q-3 57 -15 47Z" fill={C.pink} />
@@ -137,16 +140,17 @@ function Flap({ s, open, angle, right, skin, plain }: { s: Skin; open?: boolean;
 
 const TIE = <><path d="M-24 66L-3 74L18 66L20 84H-26Z" fill={C.white} /><path d="M-24 66L-3 74L-14 84L-28 78ZM18 66L-3 74L8 84L22 78Z" fill="#e6e9ee" /><path d="M-10 72H4L6 79L-3 84L-12 79Z" fill="#b3202a" /><path d="M-9 80L3 80L11 104L-3 114L-17 104Z" fill={C.red} /><path d="M-13 93L5 85.500L7.500 92L-15.500 101Z" fill="#b3202a" /></>;
 
-export interface DennisFigureProps { skin: DennisSkin; mood: DennisMood; open?: boolean; look?: number; talking?: boolean; tongue?: boolean; stickers?: readonly string[]; tie?: boolean; plain?: boolean; shadow?: boolean }
+export interface DennisFigureProps { skin: DennisSkin; mood: DennisMood; open?: boolean; /** Shut, but not quite: the lids lift and light gets out. */ ajar?: boolean; look?: number; talking?: boolean; tongue?: boolean; stickers?: readonly string[]; tie?: boolean; plain?: boolean; shadow?: boolean }
 
 const SLOTS: [number, number, number, number][] = [[-77, 59, 1, -10], [79, 38, 0.82, 6], [-81, -14, 0.8, 9], [79, -6, 0.82, -8], [42, 66, 0.86, 8], [80, -48, 0.76, 5], [-82, -51, 0.72, -14], [79, 68, 0.7, -5]];
 
 /** Dennis with no <svg>. Body from (-100,-70) to (100,84); open flaps reach (-150,-135). */
-export function DennisFigure({ skin, mood, open, look = 0, talking, tongue, stickers, tie, plain, shadow = true }: DennisFigureProps): JSX.Element {
+export function DennisFigure({ skin, mood, open, ajar: lifted, look = 0, talking, tongue, stickers, tie, plain, shadow = true }: DennisFigureProps): JSX.Element {
   const s = SKINS[skin] ?? SKINS.soggy;
   let f = FACES[mood] ?? FACES.meh;
   // The office never quite leaves his face.
   if (skin === 'corporate' && (mood === 'meh' || mood === 'suspicious')) f = { ...f, bl: [21, -13], br: [21, -13], l: f.l ?? [0, 0], r: [0.05, 0.05] };
+  const ajar = lifted && !open; const lift = ajar ? 21 : f.shut;
   const cardboard = skin === 'soggy' || skin === 'pity';
   const browInk = skin === 'gamer' ? C.cream : s.line;
   const body = skin === 'soggy' ? 'M-100 -70H100L97 62Q99 82 88 84L-70 84.500Q-94 87 -103 80Q-97 70 -97.500 56Z'
@@ -157,14 +161,15 @@ export function DennisFigure({ skin, mood, open, look = 0, talking, tongue, stic
         ? <><ellipse cx="2" cy="85" rx="122" ry="11" fill={C.ink} opacity="0.22" /><path d="M-122 86C-124 78 -98 80 -80 82C-60 84 -52 92 -62 95C-80 99 -118 97 -122 86Z" fill="#8bc9e0" /></>
         : <ellipse cx="2" cy="85" rx="120" ry="11" fill={C.ink} opacity="0.22" />)}
       <g transform="translate(0 84)"><g class="a-breathe"><g transform="translate(0 -84)">
-        {skin === 'nice' && !plain && (open
+        {skin === 'nice' && !plain && !ajar && (open
           ? <g class="a-glow" fill={C.gold}><path d="M-52 -92L-64 -134L-44 -138ZM-28 -92L-30 -141H-10L-14 -92ZM8 -92L14 -141H34L26 -92ZM48 -92L52 -136L70 -130Z" /></g>
           : <g class="a-glow" fill={C.gold}><path d="M-6 -88L-12 -128L-1 -128ZM5 -88L6 -124L16 -122ZM-16 -87L-38 -116L-28 -120ZM16 -88L30 -120L40 -114Z" /></g>)}
         {/* the dark inside */}
         <path d="M-100 -70L-72 -90H72L100 -70Z" fill={skin === 'nice' ? '#ffc400' : s.dark} />
+        {ajar && <><path d="M-99 -70L-18 -112H18L99 -70Z" fill="#ffb800" /><path d="M-84 -70L-14 -112H14L84 -70Z" fill="#fff0a0" /></>}
         {open && skin !== 'idea' && !plain && <path d="M-72 -90H72L76 -87H-76Z" fill={s.side} />}
-        <Flap s={s} open={open} angle={open ? f.open : Math.max(f.shut, 0)} skin={skin} plain={plain} />
-        <Flap s={s} open={open} angle={open ? f.open + (mood === 'meh' ? -6 : 0) : Math.max(f.shut * 0.8, 0)} right skin={skin} plain={plain} />
+        <Flap s={s} open={open} angle={open ? f.open : Math.max(lift, 0)} skin={skin} plain={plain} />
+        <Flap s={s} open={open} angle={open ? f.open + (mood === 'meh' ? -6 : 0) : Math.max(ajar ? lift : lift * 0.8, 0)} right skin={skin} plain={plain} />
         <path d={body} fill={s.front} {...(skin === 'idea' ? { stroke: C.ink, 'stroke-width': 5, 'stroke-dasharray': '14 9', 'stroke-linejoin': 'round' as const, 'stroke-linecap': 'round' as const } : {})} />
         {skin !== 'idea' && <path d={skin === 'soggy' ? 'M61 -70H100L97 62Q99 82 88 84L66 84.500Z' : 'M61 -70H100L96 84H66Z'} fill={s.side} />}
         {!plain && skin === 'soggy' && <><path d="M-98 38C-88 30 -84 44 -72 42C-60 40 -58 54 -46 56C-34 58 -32 70 -34 84.300L-70 84.500Q-94 87 -103 80Q-97 70 -97.500 56Z" fill="#bd8443" /><path d="M-97.500 50C-89 44 -84 56 -74 54C-62 53 -60 66 -52 68C-45 70 -45 78 -46 84.400L-70 84.500Q-94 87 -103 80Q-97 70 -97.500 56Z" fill="#a9712f" />
@@ -207,10 +212,10 @@ export function DennisFigure({ skin, mood, open, look = 0, talking, tongue, stic
   );
 }
 
-export interface DennisProps extends ArtProps { skin?: DennisSkin; mood?: DennisMood; open?: boolean; look?: number; talking?: boolean; stickers?: readonly string[]; tie?: boolean; tongue?: boolean; shadow?: boolean }
+export interface DennisProps extends ArtProps { skin?: DennisSkin; mood?: DennisMood; open?: boolean; ajar?: boolean; look?: number; talking?: boolean; stickers?: readonly string[]; tie?: boolean; tongue?: boolean; shadow?: boolean }
 export const DENNIS_VB = [-155, -142, 310, 242] as const;
 /** 310:242. Feet are 6% above the bottom edge. */
-export function Dennis({ skin = 'soggy', mood = 'meh', open, look, talking, stickers, tie, tongue, shadow, ...rest }: DennisProps) {
+export function Dennis({ skin = 'soggy', mood = 'meh', open, ajar, look, talking, stickers, tie, tongue, shadow, ...rest }: DennisProps) {
   const plain = typeof rest.size === 'number' && rest.size < 52;
-  return <Svg vb={plain && !open ? [-116, -108, 232, 208] : DENNIS_VB} {...rest}><DennisFigure {...{ skin, mood, open, look, talking, stickers, tie, tongue, plain, shadow }} /></Svg>;
+  return <Svg vb={plain && !open ? [-116, -108, 232, 208] : DENNIS_VB} {...rest}><DennisFigure {...{ skin, mood, open, ajar, look, talking, stickers, tie, tongue, plain, shadow }} /></Svg>;
 }

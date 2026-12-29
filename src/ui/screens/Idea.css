@@ -10,6 +10,9 @@
 .idea-floor{position:absolute!important;grid-area:nest;left:0;right:0;bottom:0;height:34px;background:#150a38;z-index:0}
 .idea-box{position:absolute;left:0;bottom:0;width:400px;transform-origin:0 100%;transition:transform .75s cubic-bezier(.3,1.15,.4,1),opacity .4s;pointer-events:none}
 .idea-gone{opacity:0}
+[data-tower] .idea-glow{width:104%;top:52%}
+/* standing inside the one before: his feet are out of sight */
+.idea-within .idea-in>div:not(.idea-glow,.idea-sock){clip-path:inset(-60% -40% 10%)}
 .idea-born{animation:idea-born .7s cubic-bezier(.2,1.4,.4,1)}
 .idea-in{position:relative;isolation:isolate;transform-origin:50% 90%}
 .idea-glow{position:absolute;left:50%;top:58%;width:132%;translate:-50% -50%;z-index:-1}

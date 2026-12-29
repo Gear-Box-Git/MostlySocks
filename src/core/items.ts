@@ -13,5 +13,5 @@ const giftable = new Map(ITEMS.map((i) => [i.id, i]));
 export const isItem = (id: unknown): id is ItemId => typeof id === 'string' && rarities.has(id);
 export const giftItem = (id: string) => giftable.get(id);
 export const rarityOf = (id: ItemId): Rarity => rarities.get(id) ?? 'sock';
-/** What a rarity can turn into. In the second run, left socks are left gloves. */
-export const poolOf = (rarity: Rarity, run: RunId) => (rarity === 'sock' && run === 'gloves' ? GLOVES : ITEMS_BY_RARITY[rarity]);
+/** What a rarity can turn into. In the second run, left socks are left gloves, and only the first `gloves` designs are about yet. */
+export const poolOf = (rarity: Rarity, run: RunId, gloves = GLOVES.length) => (rarity === 'sock' && run === 'gloves' ? GLOVES.slice(0, gloves) : ITEMS_BY_RARITY[rarity]);

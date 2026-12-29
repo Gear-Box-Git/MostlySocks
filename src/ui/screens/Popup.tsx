@@ -78,7 +78,8 @@ export function ShopPopupDialog({ popup: p }: { popup: ShopPopup }) {
           <>
             <div class="pp-pitch">
               <div class="pp-pic"><Dennis skin="nice" mood="happy" /></div>
-              <div class="pp-words"><p class="pp-lead">{first}</p>{rest.map((l) => <p key={l}>{l}</p>)}{p.was && <p class="pp-was">{p.was}</p>}</div>
+              <div class="pp-words"><p class="pp-lead">{first}</p>{rest.map((l) => <p key={l}>{l}</p>)}</div>
+              {p.was && <p class="pp-was">{p.was}</p>}
             </div>
             <p class="pp-price" id="pp-price">{p.price ? <><LintIcon size={26} /><b>{fmt(p.price)} lint</b><span>You have {fmt(lint)}.</span></> : <><Icon name="tick" size={22} /><b>Free</b><span>No lint needed.</span></>}</p>
             <div class="pp-acts">
@@ -92,7 +93,7 @@ export function ShopPopupDialog({ popup: p }: { popup: ShopPopup }) {
           </>
         )}
       </div>
-      <div class="pp-peek" aria-hidden="true"><Dennis mood={ended ? 'suspicious' : 'happy'} /></div>
+      <div class="pp-peek" aria-hidden="true"><Dennis mood={ended ? 'suspicious' : 'happy'} />{!ended && speech.value?.who === 'dennis' && <p class="pp-bub" key={speech.value.id}>{speech.value.text}</p>}</div>
     </Modal>
   );
 }

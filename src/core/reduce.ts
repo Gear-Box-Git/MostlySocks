@@ -4,7 +4,7 @@ import { isRight, poolOf, rarityOf, RIGHT_ID } from './items';
 import { next, pick } from './rng';
 import { cleanSettings } from './settings';
 import {
-  boxesOpened, canTake, cluesAllowed, FANCY_PRICE, favouriteLimit, fits, ideaPrize, itemValue, nextKeepsake, pityLimit, popupReady, priceOf,
+  boxesOpened, canTake, cluesAllowed, FANCY_PRICE, favouriteLimit, fits, glovesOut, ideaPrize, itemValue, nextKeepsake, pityLimit, popupReady, priceOf,
   rightOdds, run, SEASON_LEVELS, seasonNeed, setProgress, shelfCap, shelfUsed, spaceFor, perkSum,
 } from './select';
 import { DAILY_PICKS, dailyBoxes, isDate, readGift } from './social';
@@ -108,7 +108,7 @@ function countSocks(d: GameState, socks: number, emit: Emit) {
   if (now.p > before) emit({ type: 'oddsUp', oneIn: now.oneIn });
 }
 /** Everything that opening a box does to pity, damp and counts. */
-function unbox(d: GameState, items: readonly LootItem[], emit: Emit) {
+function unbox(d: GameState, items: readonly LootItem[], emit: Emit, counts = true) {
   const r = run(d);
   const limit = pityLimit(d);
   for (const { item } of items) {
@@ -118,7 +118,7 @@ function unbox(d: GameState, items: readonly LootItem[], emit: Emit) {
     d.stats.longestDry = Math.max(d.stats.longestDry, r.pity);
     if (r.pity >= limit) { r.pity = 0; r.pityBoxes++; emit({ type: 'pityEarned' }); }
   }
-  countSocks(d, items.filter((l) => rarityOf(l.item) === 'sock' && !isRight(l.item)).length, emit);
+  if (counts) countSocks(d, items.filter((l) => rarityOf(l.item) === 'sock' && !isRight(l.item)).length, emit);
   d.season.damp += items.length + perkSum(d, 'seasonBoost');
 }
 
@@ -269,7 +269,7 @@ function act(d: GameState, a: Action, emit: Emit): Refusal | void {
       const up = RARITIES[RARITIES.indexOf(rarity) + 1]!;
       const double = next(d.rng) < REGRET.doubleChance;
       const mult = Math.min(...fed.map((l) => l.mult));
-      const got = Array.from({ length: double ? 2 : 1 }, () => newLoot(d, pick(d.rng, poolOf(up, d.run)).id, { mult }));
+      const got = Array.from({ length: double ? 2 : 1 }, () => newLoot(d, pick(d.rng, poolOf(up, d.run, glovesOut(d))).id, { mult }));
       r.shelf = [...rest, ...got];
       d.stats.trades++;
       if (double) d.stats.tradeDoubles++;
@@ -290,7 +290,7 @@ function act(d: GameState, a: Action, emit: Emit): Refusal | void {
       d.stats.ideasDeepest = Math.max(d.stats.ideasDeepest, depth);
       if (status === 'sock') {
         // A real left sock. It counts, but it did not come from a box, so it is never the right one.
-        const item = newLoot(d, pick(d.rng, poolOf('sock', d.run)).id);
+        const item = newLoot(d, pick(d.rng, poolOf('sock', d.run, glovesOut(d))).id);
         d.stats.ideasLost++;
         find(d, [item]);
         emit({ type: 'idea', depth, prize: 0, status, item });
@@ -373,7 +373,8 @@ function act(d: GameState, a: Action, emit: Emit): Refusal | void {
       emit({ type: 'daily', index: a.index, items, done });
       // Straight to the shelf ('kept'), or sold at its value if there is no room ('sold').
       stow(d, items, emit);
-      return unbox(d, items, emit);
+      // Daily boxes hold socks, and a sock is no help in finding a glove.
+      return unbox(d, items, emit, d.run === 'socks');
     }
     case 'redeem': {
       if (r.phase === 'ending') return no('phase');

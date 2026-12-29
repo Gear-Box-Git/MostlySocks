@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'preact/hooks';
 import { boxesOpened, exportCode, importCode, run, type GameState, type Settings } from '../../core';
 import { Dennis, Icon } from '../../art';
 import { audio } from '../../audio';
-import { dispatch, eraseGame, game, go, line, refused, replaceGame } from '../../app/store';
+import { dispatch, eraseGame, game, go, line, refused, replaceGame, writesHeld } from '../../app/store';
 import { Button, Modal, announce, fmt } from '../kit';
 import { SaveNotice } from '../SaveNotice';
 import { copyText, saveFile } from '../share';
@@ -64,9 +64,9 @@ export function SettingsScreen() {
         {s.runs.socks.finished && <Runs s={s} />}
         <Save s={s} />
         <Sect title="Keyboard">
-          <Switch k="letterKeys" label="Letter and number keys" note="Off means one stray key, or a word said to your device, can’t do anything" />
+          <Switch k="letterKeys" label="Number keys" note="Off means one stray key, or a word said to your device, can’t do anything" />
           <dl class="set-keys">
-            {[['Tab', 'Move between buttons'], ['Arrows', 'Browse boxes and cards'], ['Enter', 'Confirm'], ['Space', 'Hurry things along'], ['Escape', 'Skip, or close'], ['1 2 3', 'Shake, sniff, lick'], ['R', 'Ask the raccoon'], ['S', 'Sell unopened, once he’s made an offer'], ['P', 'Poke Dennis']].map(([k, v]) => <div key={k} class={/^[1RSP]/.test(k!) && !s.settings.letterKeys ? 'set-off' : undefined}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}
+            {[['Tab', 'Move between buttons'], ['Arrows', 'Browse boxes and cards'], ['Enter', 'Confirm'], ['Space', 'Hurry things along'], ['Escape', 'Skip, or close'], ['1 2 3', 'Shake, sniff, lick']].map(([k, v]) => <div key={k} class={k!.startsWith('1') && !s.settings.letterKeys ? 'set-off' : undefined}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}
           </dl>
         </Sect>
         <Sect title="Take it with you">
@@ -107,6 +107,13 @@ function Save({ s }: { s: GameState }) {
     const r = importCode(t);
     if (r.ok) { setNo(''); setFound(r.state); } else { setNo(`${r.reason} Your current save hasn’t been touched.`); audio.sfx('refuse'); field.current?.focus(); }
   };
+  const use = (g: GameState) => {
+    const kept = replaceGame(g); setFound(null); setText('');
+    const t = kept ? 'Done. That’s your save now.'
+      : writesHeld.value ? 'Loaded, but not saved yet: an old save is still in its place. Let that one go, at the top of this page, and this one will be kept.'
+        : 'Loaded, but not saved: this browser isn’t keeping it. Hang on to your code.';
+    setSaid(t); announce(t);
+  };
   return (
     <Sect title="Your save">
       <p>The game saves itself, on this device only. A save code is a copy you can keep or move.</p>
@@ -125,7 +132,7 @@ function Save({ s }: { s: GameState }) {
         <Modal title="Use this save?" onClose={() => setFound(null)}>
           <div class="set-two"><div><h3>The one you’re bringing in</h3><Sum s={found} /></div><div><h3>The one it replaces</h3><Sum s={s} /></div></div>
           <p>The current one will be gone. If you might want it, go back and copy its code first.</p>
-          <div class="set-btns"><Button data-autofocus onClick={() => setFound(null)}>Keep what I have</Button><Button tone="red" onClick={() => { replaceGame(found); setFound(null); setText(''); setSaid('Done. That’s your save now.'); announce('Save replaced.'); }}>Replace it</Button></div>
+          <div class="set-btns"><Button data-autofocus onClick={() => setFound(null)}>Keep what I have</Button><Button tone="red" onClick={() => use(found)}>Replace it</Button></div>
         </Modal>
       )}
     </Sect>
@@ -144,7 +151,7 @@ function Erase() {
           <p>{step === 1 ? `That’s ${fmt(boxesOpened(game.value))} boxes and everything that came out of them. There’s no getting it back, unless you’ve copied a save code.` : 'Last chance, and this one isn’t a joke. Dennis won’t remember you. He’ll be polite about it.'}</p>
           <div class="set-btns">
             <Button data-autofocus tone="lime" onClick={() => setStep(0)}>Keep my save</Button>
-            {step === 1 ? <Button onClick={() => setStep(2)}>I’m sure</Button> : <Button tone="red" onClick={() => { eraseGame(); setStep(0); announce('Save erased.'); go('title'); }}>Erase it all</Button>}
+            {step === 1 ? <Button onClick={() => setStep(2)}>I’m sure</Button> : <Button tone="red" onClick={() => { const kept = eraseGame(); setStep(0); announce(kept ? 'Save erased.' : 'Started again, but the new game isn’t being saved yet.'); go('title'); }}>Erase it all</Button>}
           </div>
         </Modal>
       )}

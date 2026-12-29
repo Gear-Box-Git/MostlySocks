@@ -18,8 +18,10 @@
 .mc-only{position:static;border-radius:0;margin:0 -4px;padding:3px 2px;font-size:.76rem;background:var(--yellow);color:var(--ink)}
 .mc-help{flex:none;width:44px;font-size:1.3rem;background:#173f47;color:var(--cream)}
 .mc-worthline{font-weight:800;font-size:.98rem;line-height:1.2;color:var(--yellow)}
-.mc-out .mc-card{background:#cdb694;cursor:default}.mc-out .mc-card svg{opacity:.35}
-.mc-back{position:absolute;right:-3px;top:-3px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 7px;max-width:calc(100% + 6px);border:0;border-radius:12px;background:var(--ink);color:var(--cream);font:400 .8rem/1.05 var(--display);cursor:pointer}
+.mc-out .mc-card{cursor:default}.mc-in{display:inline-flex;gap:1px;background:var(--ink);color:var(--lime);border-radius:5px;padding:2px 5px;font-size:.8rem}
+.mc-peek{position:absolute;left:21%;width:58%;bottom:6%;animation:mc-peek .26s cubic-bezier(.2,1.5,.5,1)}.mc-peek svg{display:block;width:100%;height:auto;rotate:-14deg}.mc-peek.is-down{animation:mc-gulp .28s .1s ease-in both}
+@keyframes mc-peek{from{transform:translateY(-26%) rotate(14deg)}}@keyframes mc-gulp{to{transform:translateY(130%) rotate(20deg)}}
+.mc-back{position:absolute;right:-7px;top:-7px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;cursor:pointer}.mc-back span{width:26px;height:26px;border-radius:50%;background:var(--ink);border:2px solid var(--cream);display:grid;place-items:center}.mc-back span::before{content:"";width:11px;height:4px;border-radius:2px;background:var(--cream)}.mc-back:active span{transform:scale(.88)}
 .mc :is(.mc-card,.mc-chip,.mc-back,.mc-rule button):focus-visible{outline:4px solid var(--yellow);outline-offset:2px;box-shadow:0 0 0 2px var(--ink)}
 .mc-few{display:grid;gap:8px;justify-items:start;margin-top:10px;font-weight:700}.mc-kept{margin-top:10px;font-weight:700;font-size:.95rem}
 .mc-stage{grid-area:stage;position:relative;display:flex;justify-content:center;align-items:flex-end;padding:20px 8px 0 12px;min-height:0}
@@ -89,6 +91,6 @@
 }
 @media (max-height:360px) and (max-width:480px){.stage:has(>.mc){height:auto;overflow:visible}.mc{position:relative;grid-template-columns:1fr;grid-template-rows:170px auto auto;grid-template-areas:"stage" "pick" "bar"}.mc-shelf{overflow:visible}.mc-count{display:flex;position:static}.mc-res{position:absolute;overflow:visible;align-content:start}}
 @media (min-width:860px) and (min-height:520px){.mc-help{display:none}.mc-worthline{font-size:1.2rem;flex-basis:100%}.mc-count{justify-content:center}}
-@media (orientation:portrait) and (max-width:859px){.mc-guard>svg{max-height:52%}.mc-bubble{bottom:calc(min(52%,176px) + 4px);max-width:min(215px,54vw);font-size:.86rem;padding:7px 11px}.mc-count{gap:2px 10px}}
-@media (max-height:620px) and (orientation:portrait){.mc{grid-template-rows:minmax(100px,23%) minmax(0,1fr) auto}.mc-pips{display:none}.mc-count b{font-size:1rem}.mc-worthline{font-size:.86rem}.mc-grid{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}.mc-name{font-size:.7rem;padding-bottom:2px}.mc-card{padding-top:3px}.mc-card svg{width:62%}.mc-back{font-size:.72rem;padding:0 4px}.mc-guard>svg{max-height:42%}.mc-bubble{max-width:66vw;font-size:.76rem;bottom:calc(42% + 3px);padding:4px 9px}.mc-side .btn-face{font-size:1rem}}
+@media (orientation:portrait) and (max-width:859px){.mc-guard>svg{max-height:52%}.mc-stage{justify-content:flex-start;padding-top:46px}.mc-guard{flex:1 1 0;margin-left:2px;align-items:center}.mc-guard>svg{width:min(100%,128px)}.mc-tail{right:44%}.mc-bubble{right:0;left:0;margin-inline:auto;bottom:calc(min(52%,176px) + 4px);max-width:100%;font-size:.86rem;padding:7px 11px}.mc-count{gap:2px 10px}}
+@media (max-height:620px) and (orientation:portrait){.mc{grid-template-rows:minmax(112px,26%) minmax(0,1fr) auto}.mc-stage{padding-top:32px}.mc-pips{display:none}.mc-count b{font-size:1rem}.mc-worthline{font-size:.86rem}.mc-grid{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}.mc-name{font-size:.7rem;padding-bottom:2px}.mc-card{padding-top:3px}.mc-card svg{width:62%}.mc-guard>svg{max-height:42%}.mc-bubble{max-width:100%;font-size:.76rem;bottom:calc(42% + 3px);padding:4px 9px}.mc-side .btn-face{font-size:1rem}}
 @media (max-height:360px) and (max-width:480px){.mc .mc-bubble{padding-left:20px}}

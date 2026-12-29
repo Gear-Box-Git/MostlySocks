@@ -1,7 +1,7 @@
-import { GLOVE_SET, KEEPSAKES, POPUPS, SETS, UPGRADES } from '../content';
+import { GLOVES, GLOVE_SET, KEEPSAKES, POPUPS, SETS, UPGRADES } from '../content';
 import { isRight, rarityOf } from './items';
 import { int, seeded } from './rng';
-import { BASE_SHELF, BOXES, IDEA, OFFER, GAMER_UPDATES, KEEPSAKES_AFTER, PITY_LIMIT, RARITY, RIGHT_GLOVE, RIGHT_SOCK } from './tables';
+import { BASE_SHELF, BOXES, IDEA, OFFER, GAMER_UPDATES, GLOVES_EVERY, GLOVES_FIRST, KEEPSAKES_AFTER, PITY_LIMIT, RARITY, RIGHT_GLOVE, RIGHT_SOCK } from './tables';
 import type {
   BoxId, DennisMood, GameState, KeepsakeDef, LootItem, PerkKind, Rarity, RefusalReason, RunId, RunState, ShelfBoxId, ShopPopup, UpgradeEffect,
 } from './types';
@@ -78,6 +78,9 @@ export function rightOdds(s: S): { p: number; oneIn: number; found: number; guar
  * table. True while the held or next Soggy box is one of them, so the odds screen can say so. Every other box follows the table.
  */
 export const scripted = (s: S): boolean => s.run === 'socks' && s.stats.opened.soggy < 2;
+
+/** Mostly Gloves brings its designs in one by one, in the order of the album: 6 to begin with and another every 60 left gloves. */
+export const glovesOut = (s: S) => Math.min(GLOVES.length, GLOVES_FIRST + Math.floor((s.runs.gloves?.socksFound ?? 0) / GLOVES_EVERY));
 
 // ---------------------------------------------------------------- shelf
 export const shelfCap = (s: S) => BASE_SHELF + perkSum(s, 'shelfSpace') + upgradeSum(s, 'shelfSpace');
@@ -172,16 +175,17 @@ export function nextGoal(s: S, fresh: readonly string[] = []): Goal[] {
   const lint = (kind: 'box' | 'upgrade' | 'keepsake', id: string, name: string, need: number): Goal =>
     ({ kind, id, name, have: r.lint, need, unit: 'lint', left: need - r.lint, text: `${(need - r.lint).toLocaleString('en-AU')} lint to ${name}` });
   const boxes = (['nice', 'gamer', 'corporate'] as const).flatMap((b): Goal[] => {
-    const wait = b === 'gamer' ? updatesLeft(s) : 0; const { name } = BOXES[b]; const price = priceOf(s, b);
-    if (r.lint < price) return [lint('box', b, name, price)];
-    return wait ? [{ kind: 'box', id: b, name, have: GAMER_UPDATES - wait, need: GAMER_UPDATES, unit: 'boxes', left: wait, text: `${name} in ${wait} more ${wait === 1 ? 'box' : 'boxes'}` }] : [];
+    const wait = b === 'gamer' ? updatesLeft(s) : 0; const { name } = BOXES[b]; const price = priceOf(s, b); const short = price - r.lint;
+    if (!wait) return short > 0 ? [lint('box', b, name, price)] : [];
+    const boxes = `${wait} ${wait === 1 ? 'box' : 'boxes'}`; const text = short > 0 ? `${name}: ${short.toLocaleString('en-AU')} lint and ${boxes}` : `${name} in ${wait} more ${wait === 1 ? 'box' : 'boxes'}`;
+    // Whichever is further off decides how near it is.
+    return [short / price > wait / GAMER_UPDATES ? { ...lint('box', b, name, price), text } : { kind: 'box', id: b, name, have: GAMER_UPDATES - wait, need: GAMER_UPDATES, unit: 'boxes', left: wait, text }];
   });
   const upgrades = UPGRADES.filter((u) => !s.upgrades.includes(u.id) && (!u.needs || s.upgrades.includes(u.needs)) && u.price > r.lint)
     .map((u) => lint('upgrade', u.id, u.name, u.price));
-  const gift = nextKeepsake(s); if (gift && gift.price > r.lint) upgrades.push(lint('upgrade', gift.id, gift.name, gift.price));
   const present = nextKeepsake(s); if (present && present.price > r.lint) upgrades.push(lint('keepsake', present.id, present.name, present.price));
   // The cheapest one is the next one, for boxes and for the room.
-  for (const list of [boxes, upgrades]) { const g = list.sort((a, b) => a.left - b.left)[0]; if (g) out.push(g); }
+  for (const g of [boxes[0], upgrades.sort((a, b) => a.left - b.left)[0]]) if (g) out.push(g);
   const set = nearest(setGoals(s)); if (set) out.push(set);
   if (!r.rightFound) {
     const t = s.run === 'gloves' ? RIGHT_GLOVE : RIGHT_SOCK; const unit = s.run === 'gloves' ? 'gloves' : 'socks';
@@ -194,7 +198,7 @@ export function nextGoal(s: S, fresh: readonly string[] = []): Goal[] {
   return moved ? [moved, ...out.filter((g) => g.kind !== 'set')] : out;
 }
 /** How many things for the room, or presents for Dennis, could be bought right now. */
-export const roomReady = (s: S) => Number((nextKeepsake(s)?.price ?? Infinity) <= run(s).lint) +
+export const roomReady = (s: S) =>
   UPGRADES.filter((u) => !s.upgrades.includes(u.id) && (!u.needs || s.upgrades.includes(u.needs)) && run(s).lint >= u.price).length
   + Number(run(s).lint >= (nextKeepsake(s)?.price ?? Infinity));
 

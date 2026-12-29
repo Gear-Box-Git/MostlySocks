@@ -14,6 +14,7 @@ interface Manner { pitch: number; range: number; rate: number; fall: number; vel
 const MOODS: Record<DennisMood, Manner> = {
   meh: { pitch: 1, range: 0.1, rate: 1, fall: 0.86, vel: 0.85, wobble: 8 },
   happy: { pitch: 1.18, range: 0.24, rate: 1.12, fall: 1.06, vel: 0.95, wobble: 14 },
+  grin: { pitch: 1.24, range: 0.28, rate: 1.1, fall: 1.12, vel: 1, wobble: 14 },
   wow: { pitch: 1.32, range: 0.36, rate: 1.05, fall: 1.25, vel: 1, wobble: 18 },
   sulk: { pitch: 0.86, range: 0.08, rate: 0.82, fall: 0.74, vel: 0.75, wobble: 6 },
   burp: { pitch: 0.68, range: 0.14, rate: 0.85, fall: 0.8, vel: 1, wobble: 85 },

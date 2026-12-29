@@ -125,7 +125,7 @@ export type LineTrigger =
   | 'near-match'     // plain-left turned up: the exact mirror of his lost one
   | 'odds-up'        // the right sock odds doubled
   | 'ending' | 'after-ending' | 'gloves';
-export type DennisMood = 'meh' | 'happy' | 'wow' | 'sulk' | 'burp' | 'suspicious' | 'sleepy' | 'tender';
+export type DennisMood = 'meh' | 'happy' | 'grin' | 'wow' | 'sulk' | 'burp' | 'suspicious' | 'sleepy' | 'tender';
 export interface Line {
   id: string; on: LineTrigger; text: string; mood?: DennisMood;
   /** Left socks found before this line can appear. */

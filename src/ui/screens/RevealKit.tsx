@@ -3,13 +3,13 @@ import type { RefObject } from 'preact';
 import { memo } from 'preact/compat';
 import { useEffect, useRef } from 'preact/hooks';
 import {
-  BOXES, boxesOpened, fits, isRight, itemValue, pityLimit, priceOf, rarityOf, revealSpeed, run, SHELF_BOXES, shelfCap, shelfUsed,
-  type BoxId, type GameState, type ItemId, type LootItem, type Rarity, type ShelfBoxId,
+  BOXES, boxesOpened, fits, glovesOut, isRight, nextStep, passedOver, pityLimit, priceOf, rarityOf, revealSpeed, run,
+  type BoxId, type GameState, type Goal, type ItemId, type LootItem, type Rarity, type ShelfBoxId,
 } from '../../core';
-import { GLOVES, ITEM, ITEMS_BY_RARITY } from '../../content';
+import { GLOVES, GLOVE_SET, ITEM, ITEMS_BY_RARITY, SETS } from '../../content';
 import { ConfettiPiece, ItemArt, type DennisSkin } from '../../art';
 import { audio } from '../../audio';
-import { dispatch, game, hush, line, refused, say, speak, story, storyDue, takeBox } from '../../app/store';
+import { dispatch, game, go, hush, line, refused, say, speak, story, storyDue, takeBox } from '../../app/store';
 import { fmt } from '../kit';
 import { FIRST_SAID } from './RevealWords';
 
@@ -63,7 +63,7 @@ export class Clock {
 }
 export const speed = () => revealSpeed(game.value);
 
-/** Space or a tap hurries. Holding either, or Escape, skips. */
+/** Space or a tap hurries. Holding either, or Escape, skips. A tap on a card is the card's, but holding one skips like anywhere else. */
 export function useHurry(root: RefObject<HTMLElement | null>, active: boolean, hurry: () => void, skip: () => void) {
   const f = useRef({ hurry, skip }); f.current = { hurry, skip };
   useEffect(() => {
@@ -86,7 +86,7 @@ export function useHurry(root: RefObject<HTMLElement | null>, active: boolean, h
       if (e.key !== ' ') return;
       end(); const on = (e.target as HTMLElement).closest?.('button'); if (!on || on.classList.contains('rv-flip')) e.preventDefault();
     };
-    const pd = (e: PointerEvent) => { if (e.button || (e.target as HTMLElement).closest('[data-own-press]')) return; down = true; start(); };
+    const pd = (e: PointerEvent) => { const own = (e.target as HTMLElement).closest('[data-own-press]'); if (e.button || (own && !own.classList.contains('rv-flip'))) return; down = !own; start(); };
     const pu = (e: PointerEvent) => { end(); if (down && !(e.target as HTMLElement).closest('button')) f.current.hurry(); down = false; };
     const menu = (e: Event) => e.preventDefault();
     addEventListener('keydown', key, true); addEventListener('keyup', up, true);
@@ -135,7 +135,7 @@ export const any = <T,>(list: readonly T[]): T => list[rand(list.length)]!;
 export const RANK: Record<Rarity, number> = { sock: 0, junk: 1, slaps: 2, ohno: 3, mum: 4 };
 export const rank = (l: LootItem) => RANK[rarityOf(l.item)];
 export const nameOf = (id: ItemId) => ITEM[id]?.name ?? 'A mystery';
-export const poolFor = (rarity: Rarity) => (rarity === 'sock' && game.value.run === 'gloves' ? GLOVES : ITEMS_BY_RARITY[rarity]);
+export const poolFor = (rarity: Rarity) => (rarity === 'sock' && game.value.run === 'gloves' ? GLOVES.slice(0, glovesOut(game.value)) : ITEMS_BY_RARITY[rarity]);
 /** A picture for a passing card, drawn from the odds printed on the box. */
 export function filler(from: BoxId): ItemId {
   let x = Math.random() * 100;
@@ -155,37 +155,43 @@ export const SKIN: Record<BoxId, DennisSkin> = { soggy: 'soggy', nice: 'nice', g
 export const printed = (from: BoxId, rarity: Rarity) => `${BOXES[from].odds[RANK[rarity]]}%`;
 
 // ---------------------------------------------------------------- settling
-/** The box somebody is working through, so a pity or free box in between does not lose their place. */
-let usual: ShelfBoxId = 'soggy';
-export type Next = ShelfBoxId | 'pity';
-/** What to open next once this lot is dealt with: a pity box that is waiting, the same again, or else the free one. Never a dead end. */
-export function another(from: BoxId | null, sold: readonly LootItem[], kept: readonly LootItem[]): { box: Next; text: string; note?: string } {
-  const s = game.value; const r = run(s);
-  if (r.pityBoxes > 0) return { box: 'pity', text: 'take the pity box' };
-  const box = SHELF_BOXES.includes(from as ShelfBoxId) ? (usual = from as ShelfBoxId) : usual;
-  if (box === 'soggy') return { box, text: from === 'soggy' ? 'take another free box' : 'take the free box' };
-  const price = priceOf(s, box);
-  const short = price - r.lint - sold.reduce((n, l) => n + itemValue(s, l), 0);
-  if (short > 0) return { box: 'soggy', text: 'take the free box', note: `${fmt(short)} lint short of another ${fmt(price)} box` };
-  const then = { ...r, shelf: [...r.shelf, ...kept] };
-  const after = { ...s, runs: s.run === 'gloves' ? { ...s.runs, gloves: then } : { ...s.runs, socks: then } };
-  if (shelfUsed(after) > shelfCap(s) * 0.9) return { box: 'soggy', text: 'take the free box', note: `Shelf too full for another ${fmt(price)} box` };
-  return { box, text: `take another ${fmt(price)} lint box` };
+/** Dearer boxes that were left alone when this one was chosen. A free or pity box in between changes nothing. */
+let passed: ShelfBoxId[] = [];
+export type Next = ShelfBoxId | 'pity' | 'shelf' | 'album';
+/** Where the bright button goes once this lot is dealt with, in words. The rules decide, see `nextStep`. */
+export function another(sell: ReadonlySet<number>): { box: Next; text: string; note?: string } {
+  const s = game.value; const { trayFrom } = run(s);
+  if (trayFrom && BOXES[trayFrom].price) passed = passedOver(s);
+  const n = nextStep(s, sell, passed); const price = `${fmt(priceOf(s, n.box))} lint box`;
+  const note = n.full ? `Shelf too full for the ${fmt(n.full.price)} lint box` : n.short ? `${fmt(n.short.lint)} lint short of another ${fmt(n.short.price)} box` : undefined;
+  if (n.do === 'pity') return { box: 'pity', text: 'take the pity box' };
+  if (n.do === 'unwrap') return { box: 'shelf', text: 'see what’s behind him', note: 'That’s enough for whoever is under the paper' };
+  if (n.do === 'tidy') return { box: 'album', text: 'make some room', note };
+  if (n.box === 'soggy') return { box: 'soggy', text: trayFrom === 'soggy' ? 'take another free box' : 'take the free box', note };
+  return { box: n.box, text: trayFrom === n.box ? `take another ${price}` : `take the ${price}`, note };
 }
+const setItems = (id: string) => [...SETS, GLOVE_SET].find((x) => x.id === id)?.items ?? [];
+/** Is this goal a set that one of these things belongs to? */
+export const inSet = (g: Goal, items: readonly ItemId[]) => g.kind === 'set' && items.some((i) => setItems(g.id).includes(i));
+/** The next goal in words. A set's bare name under a card reads as "this is one of them", so other sets say what they need. */
+export const ahead = (g: Goal, items: readonly ItemId[]) => (g.kind === 'set' && !inSet(g, items) ? `Next: ${g.name} needs ${g.left} more` : g.text);
 export const roomFor = (kept: readonly LootItem[]) => fits(game.value, kept);
 
-let toldAt = -1e9;
+/** When he will have finished being read. */
+let readBy = -1e9;
 export function settle(sell: number[], next?: Next) {
   const events = dispatch({ type: 'settle', sell });
   if (refused(events)) { audio.sfx('refuse'); return; }
   const sold = events.find((e) => e.type === 'sold');
   const n = sold?.type === 'sold' ? sold.count : 0;
   audio.sfx(n > 1 ? 'sellLots' : n ? 'sell' : 'keep');
-  // A piece of his story that only just started goes along to the next screen. Any other remark stays behind.
-  const told = say.value?.story && performance.now() - toldAt < 3500 ? say.value : null;
+  // A piece of his story that nobody can have finished reading goes along to the next screen. Any other remark stays behind.
+  const told = say.value?.story && performance.now() < readBy ? say.value : null;
   if (!told) hush();
   if (run(game.value).phase !== 'shelf') return; // an Idea of Dennis was in there too
-  if (next) { takeBox(next); if (told) say.value = told; }
+  if (next === 'album') { go('album'); return; }
+  if (next === 'shelf') { if (told) say.value = told; }
+  else if (next) { takeBox(next); if (told) say.value = told; }
   else if (!told && !storyDue()) line(n > 1 ? 'sold-lots' : n ? 'sold' : 'kept', { quiet: 0.6 });
 }
 
@@ -196,7 +202,7 @@ export function remark(tray: readonly LootItem[], fresh: Set<number>, near = fal
   const best = tray.reduce((a, b) => (rank(b) > rank(a) ? b : a));
   const k = rarityOf(best.item); const x = Math.random();
   if (k === 'mum' || (k === 'ohno' && (tray.length < 16 || fresh.has(best.uid)))) return line(`got-${k}`);
-  if (story()) { toldAt = performance.now(); return true; }
+  if (story()) { readBy = performance.now() + 1800 + (say.value?.text.length ?? 0) * 60; return true; }
   // The exact mirror of the one he lost.
   if (s.run === 'socks' && r.socksFound > 40 && !r.rightFound && tray.length < 16 && tray.some((l) => l.item === 'plain-left') && Math.random() < 0.35 && line('near-match')) return true;
   if (near && x < 0.5) return line('near-miss');

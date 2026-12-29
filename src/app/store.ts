@@ -1,7 +1,7 @@
 /** The bridge between the pure rules and the screens: signals, autosave, talk and toasts. */
 import { batch, computed, effect, signal } from '@preact/signals';
 import {
-  BOXES, boxesOpened, isRight, newGame, parseSave, priceOf, reduce, rightOdds, pityLimit, popupNow, run, serialise, SHELF_BOXES, updatesLeft,
+  BOXES, boxesOpened, isRight, newGame, parseSave, priceOf, reduce, rightOdds, pityLimit, popupNow, RARITIES, rarityOf, REGRET, run, serialise, SHELF_BOXES, updatesLeft,
   type Action, type DennisMood, type GameEvent, type GameState, type LineTrigger, type SeasonReward, type ShelfBoxId, type ShopPopup,
 } from '../core';
 import { ACHIEVEMENTS, GLOVE_SET, ITEM, LINES, RACCOON_LINES, SEASON, SETS, STICKERS } from '../content';
@@ -96,10 +96,12 @@ const readHud = (s: GameState) => {
   return { lint: r.lint, oneIn: rightOdds(s).oneIn, found: r.socksFound, pity: r.pity, pityLimit: pityLimit(s), pityBoxes: r.pityBoxes, rightFound: r.rightFound };
 };
 let hudHeld = readHud(game.value);
+/** The last lid of an Idea hides either a sock or somebody very small. The rules know which one straight away; the HUD waits to be told. */
+const lastLid = (r: ReturnType<typeof run>) => r.phase === 'idea' && (r.idea?.status === 'bottom' || r.idea?.status === 'sock');
 /** What the HUD shows. It holds still while a reveal is on screen, so it can never spoil one. */
 export const hud = computed(() => {
   const r = run(game.value);
-  if (!(r.phase === 'loot' && r.revealing && screen.value === 'play')) hudHeld = readHud(game.value);
+  if (!(screen.value === 'play' && ((r.phase === 'loot' && r.revealing) || lastLid(r)))) hudHeld = readHud(game.value);
   return hudHeld;
 });
 
@@ -224,10 +226,12 @@ function toastsFor(events: GameEvent[], before: GameState) {
 
 // ---------------------------------------------------------------- places
 /** Places open one at a time, as the player has a use for them. The others are always there. */
+/** Ten the machine would take, so it is never empty the first time. */
+const tenOfAKind = (s: GameState) => RARITIES.some((r) => r !== 'mum' && run(s).shelf.filter((l) => !l.fav && !l.gift && rarityOf(l.item) === r).length >= REGRET.feed);
 const GATES: Partial<Record<Screen, { open: (s: GameState) => boolean; name: string; needs: string; hello: string }>> = {
   album: { open: (s) => boxesOpened(s) >= 2, name: 'The Album', needs: 'Opens after your second box.', hello: 'Everything you find is in here, kept or sold.' },
   room: { open: (s) => boxesOpened(s) >= 4, name: 'The Room', needs: 'Opens after four boxes.', hello: 'Spend lint on things for Dennis to sit near.' },
-  machine: { open: (s) => s.stats.trades > 0 || run(s).shelf.length >= 10 || boxesOpened(s) >= 25, name: 'The Regret Machine', needs: 'Opens with ten things on your shelf.', hello: 'Ten of one kind in, one better thing out.' },
+  machine: { open: (s) => s.stats.trades > 0 || tenOfAKind(s), name: 'The Regret Machine', needs: 'Opens when you’ve kept ten of one kind.', hello: 'You have ten of a kind. It would like them.' },
   season: { open: (s) => boxesOpened(s) >= 10, name: 'The Season of Damp', needs: 'Opens after ten boxes.', hello: 'Rewards for getting damp. Nothing runs out.' },
   daily: { open: (s) => boxesOpened(s) >= 15, name: 'Daily Dennis', needs: 'Opens after 15 boxes.', hello: 'Ten boxes, the same for everybody. Open five.' },
   gifts: { open: (s) => boxesOpened(s) >= 15, name: 'Gifts', needs: 'Opens after 15 boxes.', hello: 'Send somebody a thing from your shelf.' },
@@ -328,11 +332,13 @@ export function maybePopup({ quiet = false } = {}) {
 /** Are single-letter and number shortcuts on? Print key hints only when they are. */
 export const lettersOn = () => game.value.settings.letterKeys;
 
-export function replaceGame(s: GameState) {
+/** Puts another game in place of this one. False when it is being played but could not be saved. */
+export function replaceGame(s: GameState): boolean {
   cancelShuffle(); waiting.clear();
   batch(() => { game.value = s; toasts.value = []; held = []; popup.value = null; say.value = null; openPlaces(true); });
   save(game.value);
   audio.setVolumes(s.settings);
+  return !(writesHeld.value || notSaving.value || otherTab.value);
 }
 export const eraseGame = () => replaceGame({ ...newGame(), settings: game.value.settings });
 
@@ -340,22 +346,24 @@ export const eraseGame = () => replaceGame({ ...newGame(), settings: game.value.
 /** Old saves that would not open. Nothing here is ever thrown away without the player asking. */
 export const backup = {
   list: signal<KeptSave[]>(readKept()),
-  /** Plays a kept save. What was being played takes its place in the slot, unless it was an empty game. */
-  use(k: KeptSave) {
-    if (!k.opens) return;
+  /** Plays a kept save. What was being played takes its place in the slot, unless it was an empty game. False: no room for both, nothing changed. */
+  use(k: KeptSave): boolean {
+    if (!k.opens) return false;
     const now = boxesOpened(game.value) ? serialise(game.value) : null;
     try {
       if (k.key === KEY || !now) localStorage.removeItem(k.key); else localStorage.setItem(k.key, now);
       if (k.key === KEY) lastWrite = '';
-    } catch { return; }
+    } catch { return false; }
     writesHeld.value = false; saveProblem.value = null;
-    replaceGame(k.opens); backup.list.value = readKept();
+    const ok = replaceGame(k.opens); backup.list.value = readKept();
+    return ok;
   },
   /** Only for a button that says so. For the save still in its place, this is "start saving here". */
-  drop(k: KeptSave) {
-    try { localStorage.removeItem(k.key); } catch { return; }
+  drop(k: KeptSave): boolean {
+    try { localStorage.removeItem(k.key); } catch { return false; }
     if (k.key === KEY) { lastWrite = ''; writesHeld.value = false; }
     saveProblem.value = null; save(game.value); backup.list.value = readKept();
+    return true;
   },
   retry: () => save(game.value),
 };

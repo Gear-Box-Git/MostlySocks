@@ -49,7 +49,7 @@ export function TableScreen() {
   const shownClues = box.clues.filter((c) => c.kind !== fx);
   const firstClue = kinds.length > 0 && !s.seen.includes('clue');
 
-  // He turns up right where a thumb may be, so what he brings ignores the first moment. So does Open it, once it has grown into his button's place.
+  // He turns up right where a thumb may be, so what he brings ignores the first moment. Open it never moves, but a second press of the key that asked him mustn't open anything.
   const sellOnce = useArrival(600, coon); const openOnce = useArrival(asked ? 600 : 0, asked);
   const focusOpen = () => root.current?.querySelector<HTMLElement>('.table-open button')?.focus({ preventScroll: true });
   useEffect(() => {
@@ -104,7 +104,8 @@ export function TableScreen() {
     leaving.current = true; setBusyOut(true); audio.sfx('flap');
     move(body.current, [{ transform: 'none' }, { transform: 'scale(1.14,.8)', offset: 0.45 }, { transform: 'scale(1.1,.84)', offset: 0.7 }, { transform: 'scale(.9,1.16)' }], 300, reduced, 'ease-out');
     move(flaps.current, [0, -2.5, 2.5, -2.5, 2.5, 0].map((d) => ({ transform: `rotate(${d}deg)` })), 300, reduced, 'linear');
-    later(() => dispatch({ type: 'open' }), reduced ? 60 : 300);
+    // Shut until now, so there is a moment to see them fly up.
+    later(() => dispatch({ type: 'open' }), reduced ? 60 : 400);
   };
   const sell = () => {
     if (leaving.current || clueing.current || box.offer === null || coon !== 'here') return;
@@ -121,7 +122,7 @@ export function TableScreen() {
   });
 
   const dennisTalks = speech?.who === 'dennis'; const coonTalks = speech?.who === 'raccoon';
-  const face: DennisMood = busyOut ? 'wow' : mood ?? (dennisTalks ? speech.mood : box.type === 'pity' ? 'tender' : 'wow');
+  const face: DennisMood = busyOut ? 'wow' : mood ?? (dennisTalks ? speech.mood : box.type === 'pity' ? 'tender' : 'grin');
   const flourish = notASock({ ...box, clues: shownClues }, thing);
   const slots: Record<ClueKind, [string, number]> = { shake: ['table-slap-l', -7], sniff: ['table-slap-r', 6], lick: [shownClues.some((c) => c.kind === 'shake') ? 'table-slap-b' : 'table-slap-l', -5] };
   const pct = box.offer !== null && box.paid ? Math.round((box.offer / box.paid) * 100) : 0;
@@ -135,10 +136,10 @@ export function TableScreen() {
         <div class="table-top" aria-hidden="true" />
         <div class={cx('table-dennis', coon === 'leaving' && 'is-sold')}>
           <span class="table-flaps" ref={flaps}>
-            <Light kind={box.type === 'nice' ? 'gold' : 'plain'} />
+            <Light kind={box.type === 'nice' ? 'gold' : 'plain'} ajar={!busyOut} />
             <button type="button" class="table-poke" aria-label="Poke Dennis" onClick={() => { if (!leaving.current) poke(body.current, reduced); }}>
               <span class="table-body" ref={body}>
-                <Dennis skin={box.type as DennisSkin} mood={face} open talking={dennisTalks && talking && !busyOut} stickers={box.type === 'soggy' ? s.stickers : undefined} />
+                <Dennis skin={box.type as DennisSkin} mood={face} open={busyOut} ajar talking={dennisTalks && talking && !busyOut} stickers={box.type === 'soggy' ? s.stickers : undefined} />
               </span>
             </button>
           </span>
@@ -182,6 +183,7 @@ export function TableScreen() {
         )}
         <div class="table-actions">
           {box.paid > 0 && coon === 'away' && <Button class="table-ask" onClick={ask}>Ask the raccoon</Button>}
+          {box.paid > 0 && coon !== 'away' && <span class="table-asked" aria-hidden="true">{box.offer === null ? 'He won’t.' : 'He’s here.'}</span>}
           <span class="table-open"><Button tone="lime" big sound={null} onClick={openOnce(open)}>Open it</Button></span>
         </div>
       </div>

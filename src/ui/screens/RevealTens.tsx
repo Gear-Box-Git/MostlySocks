@@ -6,8 +6,8 @@ import { audio } from '../../audio';
 import { Button, RarityMark, announce, cx, rarityName, useReducedMotion } from '../kit';
 import { SkipButton } from './RevealBig';
 import { Pic, Clock, RANK, nameOf, speed, useHurry } from './RevealKit';
+import { COUNT } from './RevealWords';
 
-const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen'];
 /** Columns that make the cards biggest. The last card gets a little more room for its glow. */
 function columns(n: number, w: number, h: number) {
   let best = 1, size = 0;
@@ -97,7 +97,7 @@ export function Tens({ items, onDone }: { items: LootItem[]; onDone: () => void 
   };
   return (
     <div class="rv rv-tens" ref={root} tabIndex={-1}>
-      <h1>{WORDS[n] ?? n} boxes, no regrets</h1>
+      <header><h1>{COUNT[n] ?? n} boxes, no regrets</h1><p>Flip them, or slam them all.</p></header>
       <div class="rv-grid" ref={grid} role="group" aria-label="Face-down cards. Arrows move, Enter flips.">
         <div class="rv-deck" ref={deck} style={{ '--size': `${box.size}px`, '--cols': box.cols }}>
         {items.map((l, i) => {

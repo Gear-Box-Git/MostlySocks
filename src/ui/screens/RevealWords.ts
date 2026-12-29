@@ -48,6 +48,8 @@ const NEAR_MORE = deck(both(NEAR_STAMPS.slice(1), ['NEARLY', 'RUDE', 'BRUSHED PA
 /** The stamp for a near miss. */
 export const nearStamp = () => (Math.random() < 0.4 ? 'SO CLOSE' : NEAR_MORE());
 
+export const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen'];
+export const crowd = (n: number) => `${COUNT[n] ?? n} Oh nos. At once.`;
 export const notice = deck([
   'Please leave the box in an orderly fashion.', 'This is not a drill. The drill is in the junk drawer.', 'Do not feed it. Do not name it.', 'Somebody hold the raccoon.',
   'Staff to aisle nine. We have no aisles.', 'Remain damp and carry on.', 'If you can read this, it has seen you.', 'Back away. Slower. No, that’s too slow.', 'Tell no one. Tell the council.',

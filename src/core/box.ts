@@ -1,6 +1,6 @@
 import { poolOf, rarityOf, RIGHT_ID } from './items';
 import { int, next, pick, type Rng } from './rng';
-import { offerRange, priceOf, rightChance, run, scripted } from './select';
+import { glovesOut, offerRange, priceOf, rightChance, run, scripted } from './select';
 import { BOXES, IDEA } from './tables';
 import { RARITIES, type BoxDef, type BoxId, type ClueKind, type ClueResult, type GameState, type HeldBox, type LootItem, type Rarity } from './types';
 
@@ -25,6 +25,7 @@ export function makeBox(d: GameState, type: BoxId): HeldBox {
   }
 
   const items: LootItem[] = [];
+  const gloves = glovesOut(d);
   let right = false;
   let socks = 0;
   for (let i = 0; i < count; i++) {
@@ -34,7 +35,7 @@ export function makeBox(d: GameState, type: BoxId): HeldBox {
       if (next(rng) < rightChance(socksFound + socks, d.run)) { right = true; continue; }
       socks++;
     }
-    items.push(loot(pick(rng, poolOf(rarity, d.run)).id));
+    items.push(loot(pick(rng, poolOf(rarity, d.run, gloves)).id));
   }
   // The right sock takes the place of the sock it replaced, and always goes last.
   // A lick avoids it when it can. Alone in a box it reads as a left sock, which is what everyone thought it was.

@@ -80,12 +80,12 @@ const GREETING = say('greeting', 'meh', [
   "Evening. Or morning. I'm cardboard, I go by smell.",
 ]);
 
-const RETURN = say('return', 'happy', [
+const RETURN = say('return', 'meh', [
   "You came back. I hadn't moved, just so you know.",
   "There you are. I saved your spot. It's the one in front of me.",
   "Nothing happened while you were gone. I checked twice.",
   "Oh good. The raccoon was about to start telling me about his screenplay.",
-  "Welcome back. You missed nothing, and I missed you a bit. Next question.",
+  ["Welcome back. You missed nothing, and I missed you a bit. Next question.", 'happy'],
   "Same room, same damp. I've turned slightly.",
   "You've got crumbs on you. Where have you been having toast without me?",
   "The moth said you'd left for good. The moth owes me an apology.",
@@ -154,7 +154,7 @@ const PICKS = [
     "Is it still raining? No? Then that's just me.",
     "I've heard there are nicer boxes. I've heard they're very dry, as people.",
     "One of my staples has rusted into a little smile. Bottom left.",
-    "I didn't choose moss.",
+    "There's moss on my left side. I didn't choose it. It chose me, which is more than most.",
     "I'm about one third puddle. The rest of me's trying.",
     "Bring a towel next time. Not for me. For whoever you stand next to.",
     "I squelched just then. We can both pretend it was the floor.",

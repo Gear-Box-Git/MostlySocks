@@ -36,7 +36,7 @@ export function TitleScreen() {
         <div class="title-socks" aria-hidden="true">{socks}</div>
         <div class="title-cast">
           <span class="title-pigeon"><ItemArt id="pigeon-law" /></span>
-          <span class="title-coon"><i class="title-ladder"><ItemArt id="half-ladder" /></i><Raccoon mood="shock" /></span>
+          <span class="title-coon"><i class="title-ladder"><ItemArt id="half-ladder" /></i><Raccoon mood="cool" /></span>
           <div class="title-dennis">
             {!reduced && <span class="title-flights" aria-hidden="true">{FLY.map((f, i) => (
               <i key={i} style={{ '--x': `${f.x}cqw`, '--t': `${f.turn}deg`, animationDelay: `${i * 1.3 - 2}s` }}><Sock base={DYE[f.dye % 5]![0]} accent="#fff3dc" pattern="stripes" /></i>))}</span>}
@@ -45,7 +45,7 @@ export function TitleScreen() {
             <span class="title-bread" aria-hidden="true"><ItemArt id="wet-bread" /></span>
             <span class="title-potato" aria-hidden="true"><ItemArt id="signed-potato" /></span>
             <button type="button" class="title-poke" aria-label="Poke Dennis" onClick={() => { poke(dennis.current, reduced); setBurst(burst + 1); }}>
-              <span ref={dennis}><Dennis skin="soggy" mood={speech ? speech.mood : 'wow'} open talking={talking} stickers={s.stickers} /></span>
+              <span ref={dennis}><Dennis skin="soggy" mood={speech ? speech.mood : 'grin'} open talking={talking} stickers={s.stickers} /></span>
             </button>
           </div>
         </div>

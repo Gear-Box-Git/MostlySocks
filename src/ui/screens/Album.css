@@ -104,3 +104,5 @@
 .al-sheet{width:min(100%,760px)}.al-sheet .al-detail{grid-template-columns:190px 1fr}.al-sheet .al-portrait{grid-row:1/4;align-self:start}.al-sheet .al-portrait svg{width:80%}
 .al-sheet .al-words{padding-right:44px;gap:4px}.al-sheet .al-portrait{padding:6px}.modal.al-sheet{padding:14px}.al-sheet .al-cert{padding:4px 10px;font-size:.92rem}
 }
+
+.al-share{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:auto}.al-share p{flex:1 1 9em;font-size:.95rem;font-weight:700}.al-share .btn-face{background:#ffe88a}

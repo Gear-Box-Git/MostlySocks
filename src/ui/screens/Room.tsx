@@ -79,7 +79,7 @@ export function RoomScreen() {
   const lint = run(s).lint; const own = new Set(s.upgrades); const left = LINE_UP.filter((u) => !own.has(u.id));
   const home = s.runs.socks.finished; const present = nextKeepsake(s); const given = KEEPSAKES.filter((k) => s.keepsakes.includes(k.id));
   const buyable = left.filter((u) => !u.needs || own.has(u.needs)); const wants = [...buyable, ...(present ? [present] : [])].sort((a, b) => a.price - b.price);
-  const next = wants[0]; const ready = wants.filter((u) => lint >= u.price).length;
+  const next = wants[0]; const ready = buyable.filter((u) => lint >= u.price).length, gift = !!present && lint >= present.price;
   const gloves = s.run === 'gloves' ? s.runs.gloves : null; const hands = setProgress(s, GLOVE_SET.id);
   const showing = !phone || open;
   const list = (
@@ -126,9 +126,9 @@ export function RoomScreen() {
         {phone
           ? <button type="button" class="rm-grip" ref={grip} aria-expanded={open} aria-controls="rm-body" onClick={() => { audio.sfx(open ? 'back' : 'tap'); setOpen(!open); }}>
               <span class="rm-handle" aria-hidden="true" />
-              <b id="rm-title">Things for the room</b><span class="rm-line">{left.length ? `${own.size} of ${UPGRADES.length} owned.` : `All ${UPGRADES.length} owned.`} {ready ? `You can afford ${ready === 1 ? 'one' : ready}.` : next ? `Next: ${fmt(next.price - lint)} to go.` : 'All done.'}</span>
+              <b id="rm-title">Things for the room</b><span class="rm-line">{left.length ? `${own.size} of ${UPGRADES.length} owned.` : `All ${UPGRADES.length} owned.`} {ready ? `You can afford ${ready === 1 ? 'one' : ready}.` : gift ? 'You can afford a present for Dennis.' : next ? `Next: ${fmt(next.price - lint)} to go.` : 'All done.'}</span>
               <span class="rm-more">{open ? 'Close' : 'Look'}</span></button>
-          : <header class="rm-head"><h2 id="rm-title" tabIndex={-1}>Things for the room</h2><p>{own.size} of {UPGRADES.length} owned{given.length ? `, ${given.length} of ${KEEPSAKES.length} given` : ''}{ready ? `, and you can afford ${ready === 1 ? 'one' : ready} more` : ''}</p><Meter value={own.size} max={UPGRADES.length} label="Upgrades owned" colour="var(--lime)" /></header>}
+          : <header class="rm-head"><h2 id="rm-title" tabIndex={-1}>Things for the room</h2><p>{own.size} of {UPGRADES.length} owned{given.length ? `, ${given.length} of ${KEEPSAKES.length} presents given` : ''}.{ready ? ` You can afford ${ready === 1 ? 'one' : ready} more.` : ''}{gift ? ` ${ready ? 'And' : 'You can afford'} a present for Dennis.` : ''}</p><Meter value={own.size} max={UPGRADES.length} label="Upgrades owned" colour="var(--lime)" /></header>}
         <div class="rm-body" id="rm-body" hidden={!showing}>{showing && list}</div>
       </section>
     </div>

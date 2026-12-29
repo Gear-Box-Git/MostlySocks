@@ -1,11 +1,12 @@
 /** Many items at once: choose what stays. */
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { RARITIES, RARITY, has, itemValue, nextGoal, rarityOf, run, shelfCap, shelfUsed, type BoxId, type LootItem } from '../../core';
+import { RARITIES, RARITY, has, itemValue, nextGoal, rarityOf, run, shelfCap, shelfUsed, usualSell, type BoxId, type LootItem } from '../../core';
+import { ITEM } from '../../content';
 import { Dennis, Icon } from '../../art';
 import { audio } from '../../audio';
 import { dispatch, game, refused, say } from '../../app/store';
-import { Button, RarityMark, announce, cx, fmt, rarityName } from '../kit';
-import { Pic, RANK, SKIN, another, nameOf, rank, roomFor, settle, useArrival } from './RevealKit';
+import { Bubble, Button, RarityMark, announce, cx, fmt, rarityName } from '../kit';
+import { Pic, SKIN, ahead as aheadOf, another, nameOf, rank, roomFor, settle, useArrival } from './RevealKit';
 
 type Preset = 'sell' | 'keep';
 
@@ -23,18 +24,20 @@ export function Many({ order, from, fresh }: { order: number[]; from: BoxId; fre
     return new Set(tray.filter((l) => !keep.includes(l)).map((l) => l.uid));
   };
   // New things stay, spares go, and nobody sells something to ring home about without meaning to.
-  const [sell, setSell] = useState<Set<number>>(() => fill((l) => fresh.has(l.uid) || rank(l) >= RANK.mum));
+  const [sell, setSell] = useState<Set<number>>(() => new Set(usualSell(s, fresh)));
   /** Folded up when there is nothing to decide: the basket has sorted it, or there is nothing new in it. */
   const [folded, setFolded] = useState(auto || !fresh.size);
   const [at, setAt] = useState(0); const [note, setNote] = useState('');
   const sold = tray.filter((l) => sell.has(l.uid)), kept = tray.filter((l) => !sell.has(l.uid));
   const total = sold.reduce((n, l) => n + itemValue(s, l), 0);
   const room = roomFor(kept); const space = Math.max(0, shelfCap(s) - shelfUsed(s));
-  const next = another(from, sold, kept);
+  const next = another(sell); const freshIds = tray.filter((l) => fresh.has(l.uid)).map((l) => l.item);
   const verb = !sold.length ? `Keep all ${kept.length}` : !kept.length ? `Sell all ${sold.length}` : `Sell ${sold.length}`;
   const doing = !sold.length ? `Done, keep all ${kept.length}` : !kept.length ? `Done, sell all ${sold.length}` : `Done, keep ${kept.length}, sell ${sold.length}`;
-  const ahead = next.note ?? nextGoal(s, tray.filter((l) => fresh.has(l.uid)).map((l) => l.item))[0]?.text;
+  const goal = nextGoal(s, freshIds)[0]; const ahead = next.note ?? (goal && aheadOf(goal, freshIds));
   const best = tray[0]!; const news = tray.filter((l) => fresh.has(l.uid));
+  /** The card whose story is told: the best new thing, until another one is looked at. */
+  const [about, setAbout] = useState<LootItem>(news[0] ?? best);
 
   // However the show ended, this says what came out of it. Once.
   useLayoutEffect(() => {
@@ -67,8 +70,16 @@ export function Many({ order, from, fresh }: { order: number[]; from: BoxId; fre
     if (!d) return;
     e.preventDefault(); const to = Math.max(0, Math.min(tray.length - 1, i + d)); setAt(to); cells[to]!.querySelector<HTMLElement>('.rv-pick-main')!.focus();
   };
-  const words = say.value?.who === 'dennis' ? say.value.text : null;
+  const talk = say.value?.who === 'dennis' ? say.value : null; const words = talk && !talk.story ? talk.text : null;
   const words_ = words ? <>Dennis: “{words}”</> : null;
+  /** A piece of his own story gets his face and all the room it needs, and stays until this lot is dealt with. */
+  const tale = talk?.story && (
+    <div class="rv-tale" key={talk.id}>
+      <div class="rv-tale-him"><Dennis skin={SKIN[from]} mood={talk.mood} shadow={false} stickers={from === 'soggy' ? s.stickers : undefined} /></div>
+      <Bubble side="left">{talk.text}</Bubble>
+    </div>
+  );
+  const blurb = <p class="rv-about"><b>{nameOf(about.item)}</b> {ITEM[about.item]?.blurb}</p>;
   const go = (
     <>
       <Button class="rv-do" tone="ink" sound={null} why={room ? undefined : 'Too many for the shelf'} onClick={press(() => settle([...sell]))}>{doing}</Button>
@@ -80,8 +91,9 @@ export function Many({ order, from, fresh }: { order: number[]; from: BoxId; fre
     return (
       <div class={cx('rv rv-many is-folded', tray.length > 15 && 'is-lots')} ref={root} tabIndex={-1}>
         <header class="rv-many-head"><h1>{auto ? 'The basket has sorted it' : 'Nothing new in there'}</h1><p>{words_ ?? (auto && news.length ? `${news.length} new. ${news.length === 1 ? 'It stays' : 'They stay'}.` : auto ? 'Spares to the left. All of them.' : 'The album has all of it. Safe to sell.')}</p></header>
-        <div class="rv-best">
-          <div class="rv-best-him"><Dennis skin={SKIN[from]} mood={say.value?.story ? say.value.mood : rank(best) > 2 ? 'wow' : 'happy'} shadow={false} stickers={from === 'soggy' ? s.stickers : undefined} /></div>
+        <div class={cx('rv-best', tale && 'has-tale')}>
+          {tale}
+          <div class="rv-best-him"><Dennis skin={SKIN[from]} mood={rank(best) > 2 ? 'wow' : 'happy'} shadow={false} stickers={from === 'soggy' ? s.stickers : undefined} /></div>
           <ul aria-label="The best three">
             {top.map((l) => (
               <li key={l.uid} class={`rv-top3 r-${rarityOf(l.item)}`}>
@@ -93,6 +105,7 @@ export function Many({ order, from, fresh }: { order: number[]; from: BoxId; fre
               </li>
             ))}
           </ul>
+          {blurb}
           <p class="rv-others"><b>{others.length} others</b>{tally(others).map(({ k, n }) => <span key={k} class={`rv-chip r-${k}`}><i aria-hidden="true">{RARITY[k].symbol}</i> {n}<span class="sr"> {rarityName(k)}</span></span>)}</p>
         </div>
         <footer class="rv-till">
@@ -105,12 +118,12 @@ export function Many({ order, from, fresh }: { order: number[]; from: BoxId; fre
   }
   return (
     <div class={cx('rv rv-many', tray.length > 15 && 'is-lots')} ref={root} tabIndex={-1}>
-      <header class="rv-many-head"><h1>What stays?</h1><p>{words_ ?? 'New ones stay. The album has the rest, so spares are safe to sell.'}</p></header>
+      <header class="rv-many-head"><h1>What stays?</h1><p>{words_ ?? (news.some((l) => sell.has(l.uid)) ? 'The album has every one of them. Anything here is safe to sell.' : 'New ones stay. The album has the rest, so spares are safe to sell.')}</p>{tale}{blurb}</header>
       <div class="rv-many-grid" ref={grid} role="group" aria-label="Loot. Arrows move, Enter swaps keep and sell, F makes a favourite.">
         {tray.map((l, i) => {
           const going = sell.has(l.uid); const rarity = rarityOf(l.item);
           return (
-            <div key={l.uid} class={cx('rv-pick', `r-${rarity}`, going && 'is-going')}>
+            <div key={l.uid} onPointerEnter={() => setAbout(l)} onFocusCapture={() => setAbout(l)} class={cx('rv-pick', `r-${rarity}`, going && 'is-going')}>
               <button type="button" class="rv-pick-main" tabIndex={i === at ? 0 : -1} aria-pressed={!going} onClick={press(() => { setAt(i); toggle(l); })} onKeyDown={(e) => key(e, i)}
                 aria-label={`${nameOf(l.item)}, ${rarityName(rarity)}, worth ${itemValue(s, l)} lint, ${fresh.has(l.uid) ? 'new' : `found ${s.album[l.item] ?? 0}`}. ${going ? 'Selling' : 'Keeping'}`}>
                 <span class="rv-card-art"><Pic id={l.item} laminated={l.laminated} /></span>

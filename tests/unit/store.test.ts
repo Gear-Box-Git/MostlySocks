@@ -20,6 +20,20 @@ const played = (patch: Partial<GameState['runs']['socks']> = {}, boxes = 30): Ga
 beforeAll(() => { vi.stubGlobal('localStorage', storage); });
 beforeEach(() => { shelf.clear(); full = false; });
 
+describe('the machine’s door', () => {
+  const socks = (n: number, extra = {}) => Array.from({ length: n }, (_, i) => ({ uid: i + 1, item: 'plain-left', mult: 1, ...extra }));
+  it('opens with ten of one kind it would take, and not with more boxes or a favourite', async () => {
+    const S = await start(); S.replaceGame(played({ shelf: [...socks(9), { uid: 90, item: 'plain-left', mult: 1, fav: true }, { uid: 91, item: 'wet-bread', mult: 1 }] as never }, 200));
+    expect(S.unlocked('machine')).toBe(false); expect(S.lockedBy('machine')?.needs).toMatch(/ten of one kind/);
+    S.replaceGame(played({ shelf: socks(10) as never })); expect(S.unlocked('machine')).toBe(true);
+  });
+  it('stays open once it has been open', async () => {
+    const S = await start(); S.replaceGame(played({ shelf: socks(10) as never }));
+    S.dispatch({ type: 'sell', uids: socks(10).map((l) => l.uid) } as never); expect(S.game.value.runs.socks.shelf).toHaveLength(0);
+    expect(S.unlocked('machine')).toBe(true);
+  });
+});
+
 describe('talk', () => {
   it('says everything in a pool before anything comes round again', async () => {
     const S = await start(); S.go('play');
@@ -121,5 +135,14 @@ describe('the save', () => {
     const S = await start(serialise(played({ lint: 5 }))); const [k] = S.backup.list.value; expect(k!.opens).not.toBeNull();
     S.backup.use(k!); expect(S.game.value.runs.socks.lint).toBe(777); expect(parseSave(shelf.get(KEY)!)).toMatchObject({ ok: true, state: { runs: { socks: { lint: 777 } } } });
     expect(S.backup.list.value[0]!.opens?.runs.socks.lint).toBe(5); // the other one took its place
+  });
+  it('says so when an old save can’t be played, or a new one can’t be kept', async () => {
+    shelf.set(BACKUP, serialise(played({ lint: 777 })));
+    const S = await start(serialise(played({ lint: 5 }))); full = true;
+    const big = structuredClone(S.game.value); big.seen.push('padding'.repeat(20)); S.game.value = big;
+    expect(S.backup.use(S.backup.list.value[0]!)).toBe(false); expect(S.game.value.runs.socks.lint).toBe(5); expect(shelf.has(BACKUP)).toBe(true);
+    full = false; expect(S.replaceGame(played())).toBe(true);
+    shelf.clear(); full = true; shelf.set(KEY, 'broken '.repeat(9)); const T = await start();
+    expect(T.replaceGame(played())).toBe(false); expect(shelf.get(KEY)).toMatch(/^broken/);
   });
 });

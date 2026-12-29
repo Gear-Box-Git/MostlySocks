@@ -24,6 +24,8 @@ async function install() {
     return [url, new Response(body, { headers: { 'Content-Type': res.headers.get('Content-Type') ?? 'application/octet-stream' } })];
   }));
   // Nothing is stored until everything has arrived and matched.
+  // Caches are listed in the order they were made. After a rollback this version's is an old one, so it is made again to count as the latest.
+  if ((await mine()).at(-1) !== CACHE) await caches.delete(CACHE);
   const cache = await caches.open(CACHE);
   await Promise.all(entries.map(([url, res]) => cache.put(url, res)));
   await self.skipWaiting();
