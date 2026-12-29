@@ -1,9 +1,10 @@
-import { GLOVES, GLOVE_SET, KEEPSAKES, POPUPS, SETS, UPGRADES } from '../content';
-import { isRight, rarityOf } from './items';
+import { GLOVES, GLOVE_SET, ITEMS, KEEPSAKES, POPUPS, SETS, UPGRADES } from '../content';
+import { isRight, poolOf, rarityOf } from './items';
+import { LATER } from './later';
 import { int, seeded } from './rng';
-import { BASE_SHELF, BOXES, IDEA, OFFER, GAMER_UPDATES, GLOVES_EVERY, GLOVES_FIRST, KEEPSAKES_AFTER, PITY_LIMIT, RARITY, RIGHT_GLOVE, RIGHT_SOCK } from './tables';
+import { BASE_SHELF, BOXES, IDEA, OFFER, GAMER_UPDATES, GLOVES_EVERY, GLOVES_FIRST, KINDS_EVERY, KEEPSAKES_AFTER, PITY_LIMIT, RARITY, RIGHT_GLOVE, RIGHT_SOCK } from './tables';
 import type {
-  BoxId, DennisMood, GameState, KeepsakeDef, LootItem, PerkKind, Rarity, RefusalReason, RunId, RunState, ShelfBoxId, ShopPopup, UpgradeEffect,
+  BoxId, DennisMood, GameState, ItemDef, ItemId, KeepsakeDef, LootItem, PerkKind, Rarity, RefusalReason, RunId, RunState, ShelfBoxId, ShopPopup, UpgradeEffect,
 } from './types';
 
 type S = Readonly<GameState>;
@@ -82,6 +83,26 @@ export const scripted = (s: S): boolean => s.run === 'socks' && s.stats.opened.s
 /** Mostly Gloves brings its designs in one by one, in the order of the album: 6 to begin with and another every 60 left gloves. */
 export const glovesOut = (s: S) => Math.min(GLOVES.length, GLOVES_FIRST + Math.floor((s.runs.gloves?.socksFound ?? 0) / GLOVES_EVERY));
 
+const LATER_AT = new Map(LATER.map((id, i) => [id, (i + 1) * KINDS_EVERY]));
+/** Is this one of the things that can turn up yet? Anything already in the album always can. */
+const about = (s: S, id: ItemId) => {
+  const { socksFound, rightFound } = s.runs.socks;
+  return rightFound || socksFound >= (LATER_AT.get(id) ?? 0) || (s.album[id] ?? 0) > 0;
+};
+/** What a rarity can turn into right now, each as likely as the next. Boxes, the Regret Machine and Ideas all draw from this. Daily Dennis has everything. */
+export const poolNow = (s: S, rarity: Rarity): readonly ItemDef[] =>
+  (rarity === 'sock' && s.run === 'gloves' ? GLOVES.slice(0, glovesOut(s)) : poolOf(rarity, s.run).filter((i) => about(s, i.id)));
+/** The honest sentence about it, for the Odds page. */
+export function kindsNote(s: S): string {
+  const same = 'Within a rarity, everything that can turn up is equally likely.'; const never = 'That changes which thing you get, never how rare it is.';
+  if (s.run === 'gloves') {
+    const out = glovesOut(s);
+    return out < GLOVES.length ? `${same} ${out} of the ${GLOVES.length} gloves can turn up so far, and every ${GLOVES_EVERY} left gloves bring in another. ${never}` : same;
+  }
+  const waiting = LATER.filter((id) => !about(s, id)); if (!waiting.length) return same;
+  return `${same} ${ITEMS.length - waiting.length} of the ${ITEMS.length} things are about so far. The rest arrive one at a time as you find left socks, the next at ${LATER_AT.get(waiting[0]!)!.toLocaleString('en-AU')} and the last at ${LATER_AT.get(waiting.at(-1)!)!.toLocaleString('en-AU')}. ${never} Daily Dennis has all of them from the start.`;
+}
+
 // ---------------------------------------------------------------- shelf
 export const shelfCap = (s: S) => BASE_SHELF + perkSum(s, 'shelfSpace') + upgradeSum(s, 'shelfSpace');
 /** Spaces these items would use. */
@@ -158,6 +179,7 @@ export interface Goal {
   /** One short line: "54 lint to Gamer Dennis", "Damp Lunch, 2 of 3", "The odds double in 40 socks". */
   text: string;
 }
+const setItems = (id: string) => [...SETS, GLOVE_SET].find((x) => x.id === id)?.items ?? [];
 /** Sets that these items belong to and that aren't finished: "that one moved a set". Pass newly discovered ids. */
 export function setGoals(s: S, items?: readonly string[]): Goal[] {
   return [...SETS, ...(s.run === 'gloves' ? [GLOVE_SET] : [])].filter((x) => !s.setsDone.includes(x.id) && (!items || items.some((i) => x.items.includes(i)))).flatMap((x) => {
@@ -167,7 +189,7 @@ export function setGoals(s: S, items?: readonly string[]): Goal[] {
 }
 /**
  * The nearest goals, nearest first: at most one of each kind. Sets that `fresh` (newly discovered item ids) just moved come first.
- * Things the player can already afford are not goals: see `roomReady` and `canTake`.
+ * A set waiting for something that can't turn up yet is not a goal. Things the player can already afford are not goals either: see `roomReady` and `canTake`.
  */
 export function nextGoal(s: S, fresh: readonly string[] = []): Goal[] {
   const r = run(s); const out: Goal[] = [];
@@ -186,7 +208,7 @@ export function nextGoal(s: S, fresh: readonly string[] = []): Goal[] {
   const present = nextKeepsake(s); if (present && present.price > r.lint) upgrades.push(lint('keepsake', present.id, present.name, present.price));
   // The cheapest one is the next one, for boxes and for the room.
   for (const g of [boxes[0], upgrades.sort((a, b) => a.left - b.left)[0]]) if (g) out.push(g);
-  const set = nearest(setGoals(s)); if (set) out.push(set);
+  const set = nearest(setGoals(s).filter((g) => setItems(g.id).every((i) => about(s, i)))); if (set) out.push(set);
   if (!r.rightFound) {
     const t = s.run === 'gloves' ? RIGHT_GLOVE : RIGHT_SOCK; const unit = s.run === 'gloves' ? 'gloves' : 'socks';
     const have = r.socksFound % t.doubleEvery; const left = Math.min(t.doubleEvery - have, Math.max(1, t.guaranteedAt - 1 - r.socksFound));

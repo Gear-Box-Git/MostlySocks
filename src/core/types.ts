@@ -131,6 +131,10 @@ export interface Line {
   /** Left socks found before this line can appear. */
   after?: number;
   run?: RunId;
+  /** An upgrade that has to be in the room, because the line talks about it. */
+  needs?: string;
+  /** Said about this one shop pop-up and no other. */
+  popup?: string;
 }
 
 export interface ShopPopup {

@@ -22,7 +22,7 @@ export const UPGRADES: UpgradeDef[] = [
     blurb: 'Socks come out quicker downhill. We tilted the floor.' },
   { id: 'filing-cabinet', name: 'Filing Cabinet', price: 18000, effect: { kind: 'shelfSpace', amount: 45 }, effectText: '45 more shelf spaces.',
     blurb: 'Top drawer: things. Middle drawer: other things. Bottom drawer: stuck.' },
-  { id: 'funnel', name: 'Bigger Funnel', price: 26000, effect: { kind: 'bulkFeed' }, effectText: 'Adds “Fill it for me” to the Regret Machine.',
+  { id: 'funnel', name: 'Bigger Funnel', price: 26000, effect: { kind: 'bulkFeed' }, effectText: '“Fill it for me” now works for every kind, not only left socks.',
     blurb: 'Ten in one go. The machine makes a noise like a wet cough and thanks you.' },
   { id: 'magnifying-glass', name: 'Magnifying Glass', price: 36000, needs: 'stethoscope', effect: { kind: 'extraClue', amount: 1 }, effectText: 'One more clue for every box.',
     blurb: 'Up close, a box is mostly tunnels. He finds that comforting.' },

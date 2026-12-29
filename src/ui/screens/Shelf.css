@@ -15,7 +15,7 @@
 /* The art is wider than its slot, so the slots take the taps. The one in the middle takes them over all of him. */
 .shelf-box.is-on::before{content:"";position:absolute;inset:0 -28%}
 .shelf-dennis{--w:min(200cqw,122cqh);position:absolute;left:50%;bottom:0;width:var(--w);margin-left:calc(var(--w)/-2);transform:translateY(5%) scale(var(--shy));transform-origin:50% 94%;transition:transform .28s cubic-bezier(.2,1.6,.5,1)}.shelf-box.is-on{z-index:2}
-.shelf-burst{position:absolute;left:50%;bottom:8%;width:min(220cqw,150cqh);translate:-50% 18%;animation:shelf-burst .6s cubic-bezier(.2,1.6,.5,1)}
+.shelf-burst{position:absolute;left:50%;bottom:0;width:min(220cqw,150cqh);translate:-50% 13%;clip-path:inset(-10% -10% 13%);animation:shelf-burst .6s cubic-bezier(.2,1.6,.5,1)}
 .shelf-aura{position:absolute;left:50%;bottom:-4%;width:96%;translate:-50% 0}.shelf-aura+.shelf-body{position:relative}
 .shelf-coon{position:absolute;right:4px;bottom:calc(var(--wood) - 12px);width:min(23%,150px);z-index:4;pointer-events:none;animation:shelf-coon .4s cubic-bezier(.2,1.4,.5,1)}
 .is-on .shelf-dennis{transform:translateY(5%) scale(1)}
@@ -92,3 +92,8 @@
 .shelf-sad{background:var(--slate)}.shelf-sadscene{height:230px}.shelf-sadsay{left:12px;right:12px;bottom:62%;justify-items:center}.shelf-saddennis{left:50%}.shelf-sadfoot{width:100%}}
 @media (max-height:360px) and (max-width:480px){.stage:has(>.shelf){height:auto;overflow:visible}.shelf{position:relative;overflow:clip}}
 @media (max-height:640px) and (orientation:portrait){.large-text .shelf-say .says{font-size:.74rem;line-height:1.2;padding:4px 10px}.large-text .shelf-goal{font-size:.7rem;padding:2px 8px}}
+/* a pity box put off: its button needs the room more than the heading does */
+@media (max-width:859px),(max-height:519px){.shelf-top:has(.btn) h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.shelf-top:has(.btn){justify-content:space-between}}
+@media (max-height:519px) and (orientation:landscape){.shelf-top:has(.btn)~.shelf-under :is(.shelf-goal,.shelf-facts),.large-text .shelf-under :is(.shelf-goal,.shelf-facts){display:none}.shelf-top .btn-face{min-height:44px;padding-block:4px}.large-text .shelf-under{gap:4px;padding-block:4px 8px}.large-text .shelf-odds li,.large-text .shelf-odds strong{font-size:.76rem}.large-text .shelf-info{padding:6px 12px;gap:3px}}
+@media (min-width:860px) and (min-height:520px) and (max-width:1500px){.large-text .shelf-info{gap:14px;padding-inline:16px;grid-template-columns:minmax(0,1fr) auto}.large-text .shelf-odds{gap:2px 14px}.large-text .shelf-odds li{font-size:.84rem;gap:7px}.large-text .shelf-odds strong{font-size:.84rem}.large-text .shelf-odds .rarity b{font-size:.8rem}.large-text .shelf-take{min-width:170px}.large-text .shelf-take .btn-face{font-size:1.5rem;padding-inline:18px}}
+.shelf-top>.btn{margin-left:auto}

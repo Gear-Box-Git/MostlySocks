@@ -47,3 +47,5 @@
 @media (min-width:860px) and (min-height:520px){.title-foot{padding-bottom:22px}.title-floor{height:36%}}
 @media (max-height:600px) and (orientation:portrait){.title-floor{height:40%}.title-link .btn-face{min-height:44px;padding:4px}.title-logo{width:62vw}.title-play .btn-face{min-height:56px;font-size:1.5rem}.title-foot{gap:7px;padding-bottom:8px}.title-small{font-size:.8rem}}
 @media (max-height:360px) and (max-width:480px){.stage:has(>.title){height:auto;overflow:visible}.title{position:relative;grid-template-columns:1fr;grid-template-rows:auto 200px auto;overflow:clip}.title-scene{grid-row:2;grid-column:1}.title-foot{grid-row:3;background:var(--brown)}.title-logo{width:230px}}
+/* on its side, a damaged-save notice is read before anything else */
+@media (max-height:519px) and (min-width:481px) and (orientation:landscape){.title:has(.savenote) .title-logo{width:min(17vw,150px);margin-top:4px}.title-foot:has(.savenote){align-content:start;max-height:none;min-height:0;overflow-y:auto}}

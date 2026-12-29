@@ -1,10 +1,10 @@
 import { ACHIEVEMENTS, GLOVE_SET, KEEPSAKES, POPUPS, SEASON, SETS, UPGRADES } from '../content';
 import { makeBox, readClue } from './box';
-import { isRight, poolOf, rarityOf, RIGHT_ID } from './items';
+import { isRight, rarityOf, RIGHT_ID } from './items';
 import { next, pick } from './rng';
 import { cleanSettings } from './settings';
 import {
-  boxesOpened, canTake, cluesAllowed, FANCY_PRICE, favouriteLimit, fits, glovesOut, ideaPrize, itemValue, nextKeepsake, pityLimit, popupReady, priceOf,
+  boxesOpened, canTake, cluesAllowed, FANCY_PRICE, favouriteLimit, fits, ideaPrize, itemValue, nextKeepsake, pityLimit, poolNow, popupReady, priceOf,
   rightOdds, run, SEASON_LEVELS, seasonNeed, setProgress, shelfCap, shelfUsed, spaceFor, perkSum,
 } from './select';
 import { DAILY_PICKS, dailyBoxes, isDate, readGift } from './social';
@@ -269,7 +269,7 @@ function act(d: GameState, a: Action, emit: Emit): Refusal | void {
       const up = RARITIES[RARITIES.indexOf(rarity) + 1]!;
       const double = next(d.rng) < REGRET.doubleChance;
       const mult = Math.min(...fed.map((l) => l.mult));
-      const got = Array.from({ length: double ? 2 : 1 }, () => newLoot(d, pick(d.rng, poolOf(up, d.run, glovesOut(d))).id, { mult }));
+      const got = Array.from({ length: double ? 2 : 1 }, () => newLoot(d, pick(d.rng, poolNow(d, up)).id, { mult }));
       r.shelf = [...rest, ...got];
       d.stats.trades++;
       if (double) d.stats.tradeDoubles++;
@@ -290,7 +290,7 @@ function act(d: GameState, a: Action, emit: Emit): Refusal | void {
       d.stats.ideasDeepest = Math.max(d.stats.ideasDeepest, depth);
       if (status === 'sock') {
         // A real left sock. It counts, but it did not come from a box, so it is never the right one.
-        const item = newLoot(d, pick(d.rng, poolOf('sock', d.run, glovesOut(d))).id);
+        const item = newLoot(d, pick(d.rng, poolNow(d, 'sock')).id);
         d.stats.ideasLost++;
         find(d, [item]);
         emit({ type: 'idea', depth, prize: 0, status, item });

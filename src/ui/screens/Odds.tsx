@@ -1,16 +1,14 @@
 /** Every number the engine uses, printed from the tables the engine uses. */
 import type { ComponentChildren } from 'preact';
 import {
-  BOXES, GAMER_UPDATES, GLOVES_EVERY, IDEA, PITY_LIMIT, RARITIES, RARITY, REGRET, RIGHT_GLOVE, RIGHT_SOCK, glovesOut, ideaPrize, offerRange, pityLimit, priceOf, rightChance, rightOdds, run, scripted, updatesLeft, type BoxId,
+  BOXES, GAMER_UPDATES, IDEA, PITY_LIMIT, RARITIES, RARITY, REGRET, RIGHT_GLOVE, RIGHT_SOCK, ideaPrize, kindsNote, offerRange, pityLimit, priceOf, rightChance, rightOdds, run, scripted, updatesLeft, type BoxId,
 } from '../../core';
-import { GLOVES } from '../../content';
 import { Dennis, type DennisSkin } from '../../art';
 import { game } from '../../app/store';
 import { Meter, RarityMark, Tag, cx, fmt } from '../kit';
 import './Odds.css';
 
 const SKIN: Record<BoxId, DennisSkin> = { soggy: 'soggy', nice: 'nice', gamer: 'gamer', corporate: 'corporate', pity: 'pity', daily: 'soggy' };
-const GLOVE_KINDS = GLOVES.length;
 const pc = (x: number) => `${+(x * 100).toFixed(1)}%`;
 const oneIn = (p: number) => (p >= 1 ? 'Certain' : `1 in ${fmt(1 / p)}`);
 const Sect = ({ title, children }: { title: string; children: ComponentChildren }) => <section class="panel"><h2>{title}</h2>{children}</section>;
@@ -18,7 +16,7 @@ const Sect = ({ title, children }: { title: string; children: ComponentChildren 
 export function OddsScreen() {
   const s = game.value, r = run(s), o = rightOdds(s), gloves = s.run === 'gloves';
   const t = gloves ? RIGHT_GLOVE : RIGHT_SOCK, one = gloves ? 'glove' : 'sock';
-  const offer = offerRange(s); const out = glovesOut(s);
+  const offer = offerRange(s);
   const steps = [...Array.from({ length: Math.ceil((t.guaranteedAt - 1) / t.doubleEvery) }, (_, i) => i * t.doubleEvery), t.guaranteedAt - 1];
   const here = steps.findLastIndex((x) => x <= o.found);
   return (
@@ -29,7 +27,7 @@ export function OddsScreen() {
         <div>
           <h2>Right {one}, right now</h2>
           {r.rightFound ? <p class="odds-huge">Found</p> : <>
-            <p class="odds-huge">1 in {fmt(o.oneIn)}</p>
+            <p class="odds-huge">{oneIn(1 / o.oneIn)}</p>
             <p>That’s for each left {one} you find. {fmt(o.found)} found so far.</p>
             <Meter value={o.found} max={t.guaranteedAt} label={`Left ${one}s found, out of ${fmt(t.guaranteedAt)}`} colour="var(--lime)" />
           </>}
@@ -60,7 +58,7 @@ export function OddsScreen() {
           </section>
         );
       })}</div>
-      <p class="odds-note">Chances are per item. Every kind of thing within a rarity is equally likely{gloves && out < GLOVE_KINDS ? `, except that gloves turn up gradually: ${out} of ${GLOVE_KINDS} designs are about so far, and every ${GLOVES_EVERY} left gloves bring in another. That changes which glove you get, never whether you get one` : ''}. Selling prices are before any perks from finished sets. The first two Soggy boxes ever are scripted, a plain left sock and then wet bread, so everyone starts the same way{scripted(s) ? '. You haven’t had both yet.' : '. You’ve had yours.'}</p>
+      <p class="odds-note">Chances are per item. {kindsNote(s)} Selling prices are before any perks from finished sets. The first two Soggy boxes ever are scripted, a plain left sock and then wet bread, so everyone starts the same way{scripted(s) ? '. You haven’t had both yet.' : '. You’ve had yours.'}</p>
 
       <div class="odds-rules">
         <Sect title="When it’s decided"><p>Everything is settled and saved the moment you take a box: contents, clues, the raccoon’s price, all of it. The tongue, the cards and the lids are theatre. Closing the game changes nothing.</p></Sect>

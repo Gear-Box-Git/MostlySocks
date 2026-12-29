@@ -1,6 +1,6 @@
 /** The bridge, without a page: talk, the story's pace, beats, toasts and the shuffle. */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LINES } from '../../src/content';
+import { LINES, RACCOON_LINES } from '../../src/content';
 import { newGame, parseSave, serialise, type GameState } from '../../src/core';
 
 type Store = typeof import('../../src/app/store');
@@ -44,6 +44,30 @@ describe('talk', () => {
       expect(said.size).toBe(n);
     }
     expect(S.line('poked', { quiet: 1 })).toBe(false);
+  });
+  it('keeps its promise when what may be said changes half way, and for the raccoon too', async () => {
+    const S = await start(); S.go('play');
+    const plain = LINES.filter((l) => l.on === 'shop-popup' && l.run !== 'gloves' && !l.after && !l.needs && !l.popup).map((l) => l.text);
+    const clock = LINES.find((l) => l.popup === 'countdown')!.text; const heard: string[] = [];
+    const say = (popup: string) => { S.line('shop-popup', { popup }); heard.push(S.say.value!.text); };
+    say('bundle'); say('bundle'); while (!heard.includes(clock)) say('countdown'); while (heard.length < plain.length + 1) say('bundle');
+    expect(new Set(heard).size).toBe(plain.length + 1); expect([...heard].sort()).toEqual([...plain, clock].sort());
+    for (const on of ['offer', 'offer-low', 'offer-high']) {
+      const n = RACCOON_LINES.filter((l) => l.on === on).length; expect(n).toBeGreaterThanOrEqual(14); const all: string[] = [];
+      // Another pool in between must not disturb this one.
+      for (let i = 0; i < n * 3; i++) { S.raccoonLine(on); all.push(S.say.value!.text); S.raccoonLine('greet'); }
+      for (let k = 0; k < 3; k++) expect(new Set(all.slice(k * n, (k + 1) * n)).size).toBe(n);
+      // Nor does the end of one round run into the start of the next.
+      for (let i = 1; i < all.length; i++) expect(all.slice(Math.max(0, i - 4), i)).not.toContain(all[i]);
+    }
+  });
+  it('mentions a thing in the room, or on a pop-up, only when it is there', async () => {
+    const S = await start(); S.go('play'); const rug = LINES.filter((l) => l.needs === 'rug').map((l) => l.text); expect(rug.length).toBeGreaterThan(1);
+    const texts = (on: 'shop-no' | 'shop-popup', popup?: string) => new Set(Array.from({ length: 80 }, () => { S.line(on, { popup }); return S.say.value!.text; }));
+    expect([...texts('shop-no')].filter((t) => rug.includes(t))).toEqual([]);
+    expect([...texts('shop-popup', 'bundle')].filter((t) => LINES.some((l) => l.text === t && l.popup))).toEqual([]);
+    const s = structuredClone(S.game.value); s.upgrades = ['rug']; S.game.value = s;
+    expect([...texts('shop-no')].some((t) => rug.includes(t))).toBe(true);
   });
   it('tells the story in order, five boxes apart, and catches up when it is far behind', async () => {
     const S = await start(); S.replaceGame(played({ socksFound: 45 }));

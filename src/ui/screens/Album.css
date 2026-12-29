@@ -31,6 +31,7 @@
 .al-price{display:inline-flex;align-items:center;gap:6px;background:var(--cream);border-radius:7px;padding:4px 10px 4px 5px;font:400 1rem/1 var(--display)}
 .al-cell[aria-pressed=true] .al-price{background:var(--lime)}
 .al-name{color:#fff;background:#6b3a18;border-radius:6px;padding:3px 7px;font:800 .82rem/1.2 var(--body)}
+.al-name .al-sym{font-size:.8em;margin-right:5px;vertical-align:1px}
 .al-count{position:absolute;right:-14px;top:-4px;background:var(--ink);color:var(--cream);border-radius:9px;padding:4px 8px;font:400 .95rem/1 var(--display)}
 .al-heart,.al-gift{position:absolute;left:-12px;top:-4px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--cream);color:#c9241b}
 .al-gift{color:var(--ink);top:32px}
@@ -77,7 +78,7 @@
 .al-sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px;margin-top:14px}
 .al-set{display:flex;flex-direction:column;gap:8px;background:var(--cream);border-radius:18px;padding:14px 16px 16px}
 .al-set h2{font-size:1.25rem}.al-blurb{font-size:.95rem}
-.al-pieces{flex:1;align-content:start;display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px;margin-top:4px}
+.al-pieces{flex:1;align-content:start;display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;margin-top:4px}
 .al-pieces li{text-align:center;font:800 .8rem/1.12 var(--body);background:#fff;border-radius:10px;padding:4px 3px 6px;overflow-wrap:break-word}
 .al-pieces li.al-dark{background:#cdb694}.al-pieces svg{width:min(100%,64px);margin-inline:auto}
 .al-prog{display:flex;align-items:center;gap:10px}.al-prog .meter{flex:1;height:18px}.al-prog b{font:400 1rem/1 var(--display)}

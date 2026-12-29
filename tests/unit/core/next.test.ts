@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { GLOVES } from '../../../src/content';
+import { GLOVES, ITEMS, SETS } from '../../../src/content';
 import {
-  boxesOpened, dailyBoxes, duplicates, glovesOut, newGame, nextGoal, nextStep, passedOver, rarityOf, reduce, rightOdds, roomReady, run, shelfCap, shelfUsed, usualSell,
+  boxesOpened, dailyBoxes, duplicates, glovesOut, kindsNote, newGame, nextGoal, nextStep, passedOver, poolNow, RARITIES, rarityOf, reduce, rightOdds, roomReady, run, shelfCap, shelfUsed, usualSell,
   type GameState, type LootItem, type RunState, type ShelfBoxId,
 } from '../../../src/core';
 import { makeBox } from '../../../src/core/box';
+import { LATER } from '../../../src/core/later';
 import { game, loot, many, step } from './helpers';
 
 const MET = ['box-nice', 'box-gamer', 'box-corporate'];
@@ -98,6 +99,43 @@ describe('goals that say all of it', () => {
     const without = roomReady({ ...s, upgrades: [], runs: { ...s.runs, socks: { ...s.runs.socks, lint: 1e9 } } });
     expect(before - without).toBe(1);
     expect(new Set(nextGoal(s).map((g) => g.kind)).size).toBe(nextGoal(s).length);
+  });
+});
+
+describe('things that turn up later', () => {
+  const ids = (s: GameState) => RARITIES.flatMap((r) => poolNow(s, r).map((i) => i.id));
+  const found = (n: number) => game(1, { socksFound: n });
+  it('start at 70 of the 122 and are all here by 4,680 left socks', () => {
+    expect([0, 89, 90, 900, 4679, 4680].map((n) => ids(found(n)).length)).toEqual([70, 70, 71, 80, 121, 122]);
+    expect(new Set(LATER).size).toBe(52); expect(LATER.every((i) => ITEMS.some((x) => x.id === i))).toBe(true);
+    for (const n of [0, 900, 2000, 4000]) expect(ids(found(n + 90))).toEqual(expect.arrayContaining(ids(found(n)))); // nothing leaves
+    expect(SETS[0]!.items.every((i) => ids(found(0)).includes(i))).toBe(true);
+  });
+  it('never take away what an older save has met, nor hold anything back once the right sock is found', () => {
+    const s = found(0); s.album = { 'nearly-left': 1, 'sun-spare': 2 };
+    expect(ids(s)).toEqual(expect.arrayContaining(['nearly-left', 'sun-spare'])); expect(ids(s)).toHaveLength(72);
+    expect(ids(game(1, { rightFound: true }))).toHaveLength(122);
+  });
+  it('leave every rarity and every roll where it was', () => {
+    const early = found(0), late = found(0); late.album = Object.fromEntries(ITEMS.map((i) => [i.id, 1]));
+    for (let i = 0; i < 60; i++) {
+      const a = makeBox(early, 'corporate'), b = makeBox(late, 'corporate');
+      expect(a.items.map((l) => rarityOf(l.item))).toEqual(b.items.map((l) => rarityOf(l.item)));
+      expect({ ...a, items: 0 }).toEqual({ ...b, items: 0 });
+      expect(a.items.some((l) => LATER.includes(l.item))).toBe(false);
+    }
+    expect(early.rng).toEqual(late.rng);
+  });
+  it('the machine follows the same rule, a set waiting for one is no goal, and the Odds page says so', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = game(seed, { shelf: many(10, 'plain-left') }); const t = reduce(s, { type: 'trade', uids: s.runs.socks.shelf.map((l) => l.uid) }).state;
+      expect(run(t).shelf.some((l) => LATER.includes(l.item))).toBe(false);
+    }
+    const s = found(0); s.album = Object.fromEntries(['tiny-trophy', 'map-of-here', 'cold-chip', 'perfect-biscuit'].map((i) => [i, 1])); // all but the very last thing
+    expect(nextGoal(s).some((g) => g.kind === 'set')).toBe(false);
+    expect(nextGoal({ ...s, runs: { ...s.runs, socks: { ...s.runs.socks, socksFound: 4680 } } }).some((g) => g.id === 'nearly-there')).toBe(true);
+    expect(kindsNote(found(100))).toContain('71 of the 122 things are about so far. The rest arrive one at a time as you find left socks, the next at 180 and the last at 4,680.');
+    expect(kindsNote(found(5000))).toBe('Within a rarity, everything that can turn up is equally likely.');
   });
 });
 

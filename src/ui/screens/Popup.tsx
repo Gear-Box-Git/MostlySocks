@@ -17,7 +17,7 @@ export function ShopPopupDialog({ popup: p }: { popup: ShopPopup }) {
   const keys = useRef(false); const busy = useRef(0);
   const close = () => { current.value = null; }; const short = p.price - lint;
   useEffect(() => {
-    audio.sfx('popup'); const t = setTimeout(() => line('shop-popup'), 350);
+    audio.sfx('popup'); const t = setTimeout(() => line('shop-popup', { popup: p.id }), 350);
     const k = () => { keys.current = true; }; addEventListener('keydown', k, true);
     return () => { clearTimeout(t); removeEventListener('keydown', k, true); };
   }, []);

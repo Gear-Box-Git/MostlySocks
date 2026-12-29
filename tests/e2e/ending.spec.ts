@@ -1,5 +1,5 @@
 /** The Idea of Dennis to the bottom, and the right sock to the gloves. */
-import { button, enter, expect, now, phase, pressTill, state, test } from './game';
+import { button, enter, expect, now, phase, pressTill, state, takeBox, test } from './game';
 import { luckyIdea, QUICK, rightNext } from './seeds';
 import { GLOVE_GIFT } from '../../src/core';
 
@@ -71,7 +71,7 @@ for (const motion of ['reduced', 'full'] as const) {
     const s = await state(page);
     expect(s.runs.gloves).toMatchObject({ phase: 'shelf', lint: GLOVE_GIFT, shelf: [] });
     expect(s.runs.socks.finished).toBe(true);
-    await button(page, 'take').click(); await phase(page, 'table');
+    await takeBox(page, /soggy/i); await phase(page, 'table');
     expect((await now(page)).box!.type).toBe('soggy');
   });
 }

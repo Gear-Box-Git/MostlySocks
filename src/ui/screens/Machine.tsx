@@ -17,6 +17,8 @@ const next = (r: Rarity) => RARITIES[RARITIES.indexOf(r) + 1]!;
 const funnelName = UPGRADES.find((u) => u.effect.kind === 'bulkFeed')?.name ?? 'an upgrade';
 const NOISES = ['HMM', 'CHEW', 'HMMM', 'UH OH', 'PARDON', 'NEARLY'];
 type Traded = Extract<GameEvent, { type: 'traded' }>;
+/** 1,224 becomes 1.2k: a badge has room for four characters. */
+const few = (n: number) => (n < 1000 ? fmt(n) : `${+(n / 1000).toFixed(1)}k`);
 const chance = `${REGRET.doubleChance * 100}%`;
 
 export function MachineScreen() {
@@ -148,9 +150,9 @@ export function MachineScreen() {
           aria-label={`Feed in ${k.name}${k.laminated ? ', laminated' : ''}. ${only ? 'Your only one' : `${left} left`}. ${fmt(k.value)} lint${k.mult > 1 ? `, times ${k.mult}` : ''}.${n ? ` ${n} fed in.` : ''}`}>
           {art.get(k.key)}
           <span class="mc-name">{k.name}</span>
-          {left > 1 && <span class="mc-left">{fmt(left)} left</span>}
+          {left > 1 && <span class="mc-left">{few(left)}{!(n > 0 && left >= 100) && ' left'}</span>}
           {only && left > 0 && <span class="mc-only">Only one</span>}
-          <span class={cx('mc-foot', `r-${k.rarity}`)}>{n > 0 && <b class="mc-in">✓{n > 1 && n}</b>}<span aria-hidden="true">{RARITY[k.rarity].symbol}</span>{fmt(k.value)}{k.mult > 1 && <small>×{k.mult}</small>}</span>
+          <span class={cx('mc-foot', `r-${k.rarity}`)}>{n > 0 && <b class="mc-in">✓{n > 1 && n}</b>}<span class="mc-kind" aria-hidden="true">{RARITY[k.rarity].symbol}</span>{fmt(k.value)}{k.mult > 1 && <small>×{k.mult}</small>}</span>
         </button>
         {n > 0 && <button type="button" class="mc-back" onClick={() => back(k)} aria-label={`Take one ${k.name} back out. ${n} in`}><span aria-hidden="true" /></button>}
       </li>
@@ -165,7 +167,7 @@ export function MachineScreen() {
       <section class="mc-pick" aria-label="Your things">
         <div class="mc-chips" role="group" aria-label="What to feed it">
           {FEEDABLE.map((r, i) => <button type="button" key={r} class={cx('mc-chip', `r-${r}`)} aria-pressed={rarity === r} disabled={phase !== 'load'} onClick={() => choose(r)}>
-            <span class="mc-sym" aria-hidden="true">{RARITY[r].symbol}</span><span class="mc-chipname">{rarityName(r)}</span><i>{fmt(sums.current[i]!)}</i></button>)}
+            <span class="mc-sym" aria-hidden="true">{RARITY[r].symbol}</span><span class="mc-chipname">{rarityName(r)}</span><i>{few(sums.current[i]!)}</i></button>)}
           <button type="button" class="mc-chip mc-help" aria-label="The rules" onClick={() => { audio.sfx('tap'); setRules(true); }}>?</button>
         </div>
         <p class="mc-deal">Ten <RarityMark rarity={rarity} /> <Icon name="arrow" size={18} /><span class="sr"> become </span> one <RarityMark rarity={next(rarity)} /></p>

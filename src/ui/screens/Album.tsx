@@ -5,7 +5,7 @@ import {
   type ItemDef, type Rarity,
 } from '../../core';
 import { CERTIFICATES, GLOVE_SET, GLOVES, ITEM, ITEMS, ITEMS_BY_RARITY, SETS, UPGRADES } from '../../content';
-import { Icon, ItemArt } from '../../art';
+import { Icon, ItemArt, LintIcon } from '../../art';
 import { audio } from '../../audio';
 import { dispatch, game, go, line, refused, say } from '../../app/store';
 import { Button, Meter, Modal, RarityMark, announce, cx, fmt, rarityName, useArrival, useLayout } from '../kit';
@@ -103,7 +103,7 @@ function Shelf() {
         {k.loot.length > 1 && <span class="al-count">×{fmt(k.loot.length)}</span>}
         {k.favs > 0 && <span class="al-heart"><Icon name="heart" size={20} /></span>}
         {k.gift && <span class="al-gift"><Icon name="gift" size={18} /></span>}</span>
-      <span class="al-plank"><span class="al-price"><span class="al-sym">{RARITY[k.rarity].symbol}</span>{k.gift ? 'Gift' : fmt(k.value)}</span><span class="al-name">{k.name}</span></span>
+      <span class="al-plank"><span class="al-price">{k.gift ? 'Gift' : <><LintIcon size={18} />{fmt(k.value)}</>}</span><span class="al-name"><span class="al-sym">{RARITY[k.rarity].symbol}</span>{k.name}</span></span>
     </button>
   )), [list, here]);
 

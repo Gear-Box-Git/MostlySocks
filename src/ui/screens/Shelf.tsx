@@ -1,24 +1,36 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BOXES, RARITIES, SHELF_BOXES, boxesOpened, canTake, nextGoal, pityLimit, priceOf, run, scripted, updatesLeft, GAMER_UPDATES, shelfCap, shelfUsed,
-  type BoxId, type DennisMood, type ShelfBoxId,
+  BOXES, RARITIES, SHELF_BOXES, boxesOpened, canTake, nextGoal, nextStep, pityLimit, priceOf, run, scripted, updatesLeft, GAMER_UPDATES, shelfCap, shelfUsed,
+  type BoxId, type DennisMood, type GameState, type ShelfBoxId,
 } from '../../core';
 import { Burst, Dennis, Raccoon, SpeechTail } from '../../art';
 import { audio } from '../../audio';
-import { dispatch, game, go, hadSave, hush, line, maybePopup, popup, say, shuffling, speak, story, takeBox } from '../../app/store';
+import { dispatch, game, go, hadSave, hush, lastBox, line, maybePopup, popup, say, shuffling, speak, story, takeBox } from '../../app/store';
 import { Button, Meter, RarityMark, announce, cx, fmt, thing as thingNow, useArrival, useKeys, useLayout, useReducedMotion } from '../kit';
 import { SQUASH, Says, idleLine, move, oncePerPress, poke, useTalk, useTimers } from './ShelfTalk';
 import { Parcel, RoomHints, SockPile } from './ShelfScenery';
 import './Shelf.css';
 
 // Kept between visits to the shelf, but not worth saving.
-let last: ShelfBoxId = 'soggy';
+/** A cheaper box the player picked with a dearer one on offer. Theirs to pick, so the shelf comes back to it. */
+let chosen: ShelfBoxId | null = null;
 let greeted = false;
 let nearSaid = false;
 
 const MOOD: Record<ShelfBoxId, DennisMood> = { soggy: 'meh', nice: 'happy', gamer: 'grin', corporate: 'meh' };
 const seenKey = (b: ShelfBoxId) => `box-${b}`;
 const isShown = (b: ShelfBoxId) => { const g = game.value; return b === 'soggy' || g.seen.includes(seenKey(b)) || g.stats.opened[b] > 0; };
+/** The box the green button would open next: the dearest they can pay for and have met, or the free one. Pity boxes are asked about separately. */
+const usual = (s: GameState): ShelfBoxId => {
+  const clear = { pityBoxes: 0, tray: [] }; const { socks, gloves } = s.runs;
+  const runs = s.run === 'gloves' && gloves ? { ...s.runs, gloves: { ...gloves, ...clear } } : { ...s.runs, socks: { ...socks, ...clear } };
+  return nextStep({ ...s, runs }, new Set(), SHELF_BOXES.filter((b) => !isShown(b))).box;
+};
+const startOn = (s: GameState): ShelfBoxId => {
+  // Since moved up a box, by the green button: that settles it.
+  if (chosen && lastBox && SHELF_BOXES.indexOf(lastBox) > SHELF_BOXES.indexOf(chosen)) chosen = null;
+  return chosen && !canTake(s, chosen) ? chosen : usual(s);
+};
 const priceText = (n: number) => (n ? `${fmt(n)} lint` : 'Free');
 
 /** All five printed odds, straight from the table the rules use. */
@@ -33,17 +45,19 @@ export function ShelfOdds({ box }: { box: BoxId }) {
 export function ShelfScreen() {
   const s = game.value; const r = run(s); const layout = useLayout(); const reduced = useReducedMotion();
   const { speech, talking } = useTalk(); const later = useTimers();
-  const [sel, setSel] = useState<ShelfBoxId>(() => (canTake(s, last) === 'lint' ? 'soggy' : last));
+  const [sel, setSel] = useState<ShelfBoxId>(() => startOn(s));
   const [notNow, setNotNow] = useState(false);
   const [fresh, setFresh] = useState<ShelfBoxId | null>(null);
   const track = useRef<HTMLDivElement>(null); const aim = useRef<number | null>(null); const body = useRef<HTMLSpanElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  /** They have picked a box since arriving, so one coming out of its paper doesn't take the middle from it. */
+  const picked = useRef(false);
   const pity = r.pityBoxes > 0 && !notNow; const thing = thingNow();
   const at = SHELF_BOXES.indexOf(sel); const busy = shuffling.value;
 
   // ---- arriving
   /** The carousel moved by itself: the button under the thumb now costs something else, so it waits a moment. */
-  const [moved, setMoved] = useState(0); const ready = useArrival(moved ? 600 : priceOf(s, sel) ? 250 : 0, moved || undefined);
+  const [moved, setMoved] = useState(0); const ready = useArrival(moved || priceOf(s, sel) ? 600 : 0, moved || undefined);
   useEffect(() => {
     root.current?.querySelector<HTMLElement>('.shelf-take button')?.focus({ preventScroll: true });
     const g = game.value; const n = boxesOpened(g); const me = run(g);
@@ -61,7 +75,8 @@ export function ShelfScreen() {
     else if (near && !nearSaid) { nearSaid = true; line('pity-near'); }
     greeted = true;
     news.forEach((b, i) => later(() => {
-      dispatch({ type: 'seen', key: seenKey(b) }); setFresh(b); setSel(b); setMoved(i + 1); slideTo(SHELF_BOXES.indexOf(b), true);
+      dispatch({ type: 'seen', key: seenKey(b) }); setFresh(b);
+      if (!picked.current) { setSel(b); setMoved(i + 1); slideTo(SHELF_BOXES.indexOf(b), true); }
       audio.sfx('flap', { pitch: 1 + i * 0.2 }); audio.sfx('setDone', { delay: 0.35 });
       announce(`Unwrapped: ${BOXES[b].name}, ${priceText(priceOf(g, b))}.`);
     }, 600 + i * 1700));
@@ -87,7 +102,8 @@ export function ShelfScreen() {
   };
   const choose = (b: ShelfBoxId, scroll = true) => {
     if (b === sel) return;
-    const i = SHELF_BOXES.indexOf(b); setSel(b); setFresh(null);
+    const i = SHELF_BOXES.indexOf(b); setSel(b); setFresh(null); picked.current = true;
+    chosen = isShown(b) && !canTake(game.value, b) && SHELF_BOXES.indexOf(b) < SHELF_BOXES.indexOf(usual(game.value)) ? b : null;
     audio.sfx('tap', { pitch: 0.9 + i * 0.12 });
     if (scroll) slideTo(i, true);
   };
@@ -105,7 +121,6 @@ export function ShelfScreen() {
 
   const take = ready((b: ShelfBoxId | 'pity') => {
     if (shuffling.value) return;
-    if (b !== 'pity') last = b;
     takeBox(b);
     if (shuffling.value) announce('Soggy Dennis is shuffling back on to the shelf.');
   });

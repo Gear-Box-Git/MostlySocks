@@ -65,7 +65,7 @@ export function RoomScreen() {
         { duration: fall / 0.6, delay: wait, fill: 'backwards', composite: 'add' }));
       later(() => {
         audio.sfx('upgrade');
-        later(after, still ? 0 : 900); // time to look at it before the bubble covers the wall
+        later(after, 2400); // time to look at it before the bubble covers the wall
         if (still) return;
         setHop(true); later(() => setHop(false), 900);
         view.current?.querySelector('.rm-room')?.animate([{ transform: 'none' }, { transform: 'translateY(9px)' }, { transform: 'translateY(-4px)' }, { transform: 'none' }], { duration: 260 });

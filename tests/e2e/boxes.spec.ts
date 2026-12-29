@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import { ITEM } from '../../src/content';
 import { itemValue, newGame, type BoxId } from '../../src/core';
-import { button, enter, expect, now, PHONE, phase, settling, spread, state, takeBox, test } from './game';
+import { button, enter, expect, goTo, now, PHONE, phase, settling, spread, state, takeBox, test } from './game';
 import { fresh, hunt, many, player, QUICK, rich, some, step } from './seeds';
 
 const SLOW = { muted: true, music: 0, quickReveals: false, popups: false, motion: 'full' } as const;
@@ -110,14 +110,14 @@ test('a second and third tap where "Ask the raccoon" was sells nothing and opens
 });
 
 test('tapping the box in the middle pokes him; only the button takes', async ({ page, play }) => {
-  await page.setViewportSize(PHONE); await play(plain('nice'));
-  const box = page.getByRole('group', { name: /boxes on the shelf/i }).getByRole('button', { name: /nice/i });
+  await page.setViewportSize(PHONE); await play(plain('gamer'));
+  const box = page.getByRole('group', { name: /boxes on the shelf/i }).getByRole('button', { name: /gamer/i }); // beside Corporate, who starts in the middle
   // A tap on the part of the neighbour that shows, as a thumb would. His neighbour's drawing must not take it.
   await page.waitForTimeout(400); const at = (await box.boundingBox())!;
-  await page.mouse.click(Math.min(at.x + at.width * .6, PHONE.width - 20), at.y + at.height / 2); await expect(box).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.click(Math.max(at.x + at.width * .4, 20), at.y + at.height / 2); await expect(box).toHaveAttribute('aria-pressed', 'true');
   await page.waitForTimeout(400); await box.click(); await box.click();
   await expect.poll(async () => (await state(page)).stats.pokes).toBe(2);
-  expect(await now(page)).toMatchObject({ phase: 'shelf', lint: plain('nice').runs.socks.lint });
+  expect(await now(page)).toMatchObject({ phase: 'shelf', lint: plain('gamer').runs.socks.lint });
   await expect(button(page, 'take')).toContainText(/take it, \d+ lint/i);
 });
 
@@ -143,8 +143,25 @@ test('pressing twice opens one box and takes one payment', async ({ page, play }
   expect((await state(page)).stats.opened.nice).toBe(taken + 1);
 });
 
+test('the shelf starts on the box the save can pay for, and remembers a cheaper one the player picked', async ({ page, play }) => {
+  await play(rich()); const { lint } = await now(page);
+  const on = page.getByRole('group', { name: /boxes on the shelf/i }).getByRole('button', { pressed: true });
+  await expect(on).toHaveAccessibleName(/corporate/i);
+  expect((await now(page)).lint).toBe(lint); expect((await now(page)).phase).toBe('shelf'); // looking costs nothing
+  await page.keyboard.press('ArrowLeft'); await expect(on).toHaveAccessibleName(/gamer/i);
+  await goTo(page, 'Album'); await goTo(page, 'Boxes');
+  await expect(on).toHaveAccessibleName(/gamer/i);
+});
+
+test('a box coming out of its paper does not take the middle from one the player just picked', async ({ page, play }) => {
+  await play(player({ lint: 6000 })); const shelf = page.getByRole('group', { name: /boxes on the shelf/i });
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
+  await expect(shelf.getByRole('button', { name: /corporate dennis/i })).toBeVisible(); // out of its paper
+  await expect(shelf.getByRole('button', { pressed: true })).not.toHaveAccessibleName(/corporate/i);
+});
+
 test('hammering the free box never opens two', async ({ page, play }) => {
-  await play(player());
+  await play(player({ lint: 0 }));
   const take = button(page, 'take');
   await take.evaluate((b: HTMLElement) => { for (let i = 0; i < 8; i++) b.click(); });
   await page.keyboard.press('Enter');
@@ -287,7 +304,7 @@ test('nothing new, or a laundry basket: one press', async ({ page, play }) => {
 test('selling pays for a box still in its paper: green sells, goes back and unwraps it', async ({ page, play }) => {
   const s = holding('soggy', ['other-dennis'], { lint: 62 }); s.seen = s.seen.filter((k) => !k.startsWith('box-')); s.stats.opened.nice = 0;
   await play(s); await button(page, 'open').click(); await settling(page);
-  await expect(button(page, 'next')).toHaveText('Sell for 150 and see what’s behind him');
+  await expect(button(page, 'next')).toHaveText('Sell for 150 and unwrap a new Dennis');
   await button(page, 'next').click(); await phase(page, 'shelf');
   await expect(page.getByRole('group', { name: /boxes on the shelf/i }).getByRole('button', { name: /suspiciously nice/i })).toHaveAttribute('aria-pressed', 'true');
   await expect(button(page, 'take')).toContainText('100 lint');
@@ -337,4 +354,32 @@ test('the HUD keeps the bottom of an Idea to itself until he has been taken home
   await expect(lint).toHaveText(/60$/);
   const home = page.getByRole('button', { name: /take him home/i }); await expect(home).toBeVisible(); await expect(lint).toHaveText(/60$/);
   await page.waitForTimeout(800); await home.click(); await phase(page, 'shelf'); await expect(lint).not.toHaveText(/60$/);
+});
+test('Call your mum answers to Enter alone', async ({ page, play }) => {
+  const s = holding('soggy', ['pigeon-law']); await play({ ...s, settings: { ...s.settings, ...SLOW } });
+  await button(page, 'open').click(); await phase(page, 'loot'); const ring = page.getByRole('button', { name: /ring her/i });
+  await expect(async () => { if (!(await ring.isVisible())) await page.keyboard.press('Escape'); await expect(ring).toBeVisible({ timeout: 600 }); }).toPass();
+  await expect(ring).toBeFocused(); await page.keyboard.press('Enter');
+  await expect(page.locator('.rv-next')).toBeFocused();
+});
+test('impatient tapping gets through in the end', async ({ page, play }) => {
+  await play(holding('soggy', ['plain-left'])); await button(page, 'open').click(); await phase(page, 'loot');
+  for (let i = 0; i < 16 && (await now(page)).phase === 'loot'; i++) { await page.locator('.rv-keep').click({ force: true, timeout: 500 }).catch(() => {}); await page.waitForTimeout(150); }
+  expect((await now(page)).phase).toBe('shelf');
+});
+test('a full shelf and a mum: the way on is to make some room, and she waits', async ({ page, play }) => {
+  const s = holding('soggy', ['pigeon-law'], { shelf: many(60, 'plain-left') }); await play(s);
+  await button(page, 'open').click(); await settling(page);
+  await expect(button(page, 'keep')).toHaveAttribute('aria-disabled', 'true');
+  const next = page.locator('.rv-next'); await expect(next).toHaveText('Make some room first'); await expect(next).toBeEnabled(); await next.click();
+  await expect(page.locator('main')).toHaveAttribute('aria-label', /album/i);
+  expect((await now(page)).tray.map((l) => l.item)).toEqual(['pigeon-law']);
+  await page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Boxes' }).click();
+  await expect(next).toHaveText('Make some room first');
+});
+test('the basket shows what is new, tagged, and nothing twice', async ({ page, play }) => {
+  const s = holding('gamer', ['wet-bread', 'wet-bread', 'wet-bread', ...Array(6).fill('plain-left'), 'argyle-left']);
+  s.upgrades = [...s.upgrades, 'laundry-basket']; await play(s); await button(page, 'open').click(); await settling(page);
+  const top = page.locator('.rv-top3'); await expect(top.first()).toContainText('New'); await expect(top.first()).toContainText(ITEM['argyle-left']!.name);
+  expect(new Set(await top.locator('.rv-pick-name').allTextContents()).size).toBe(3);
 });
