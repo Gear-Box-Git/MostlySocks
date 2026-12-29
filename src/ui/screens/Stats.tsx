@@ -1,10 +1,10 @@
 /** Everything Dennis has been counting. */
 import { useState } from 'preact/hooks';
-import { BOXES, RARITIES, RARITY, boxesOpened, rightOdds, run, seasonProgress, type BoxId, type GameState } from '../../core';
+import { BOXES, RARITIES, RARITY, boxesOpened, rightOdds, run, seasonProgress, type BoxId, type GameState, type Rarity } from '../../core';
 import { ACHIEVEMENTS, ITEMS, SETS } from '../../content';
 import { Dennis, Icon } from '../../art';
 import { game } from '../../app/store';
-import { Bubble, Button, Meter, RarityMark, cx, fmt } from '../kit';
+import { Bubble, Button, Meter, RarityMark, cx, fmt, rarityName, thing } from '../kit';
 import { SHARE_SAID, shareText } from '../share';
 import './Stats.css';
 
@@ -18,12 +18,12 @@ function expected(s: GameState) {
   return sums.map((x) => (all ? (x / all) * 100 : 0));
 }
 function verdict(s: GameState) {
-  const n = boxesOpened(s), socks = s.stats.found.sock;
+  const n = boxesOpened(s), socks = s.stats.found.sock; const what = s.runs.gloves ? 'left socks and gloves' : 'left socks';
   if (n === 0) return 'Nothing yet. Best I’ve ever looked.';
   if (n < 20) return 'Early days. I’ve started a page for you.';
-  if (socks < 500) return `${fmt(socks)} left socks. I’ve given each of them a nod.`;
-  if (socks < 5000) return `${fmt(socks)} left socks. We could carpet something.`;
-  return `${fmt(socks)} left socks. I’ve stopped nodding. My lid was coming loose.`;
+  if (socks < 500) return `${fmt(socks)} ${what}. I’ve given each of them a nod.`;
+  if (socks < 5000) return `${fmt(socks)} ${what}. We could carpet something.`;
+  return `${fmt(socks)} ${what}. I’ve stopped nodding. My lid was coming loose.`;
 }
 
 export function StatsScreen() {
@@ -33,7 +33,7 @@ export function StatsScreen() {
   const want = expected(s);
   const kinds = ITEMS.filter((i) => s.album[i.id]).length;
   const got = new Set(s.achievements);
-  const gloves = s.run === 'gloves';
+  const both = (r: Rarity) => (r === 'sock' && s.runs.gloves ? 'Left socks and gloves' : rarityName(r, 'plain-left'));
   const groups: [string, [string, string][]][] = [
     ['Boxes', (Object.keys(BOXES) as BoxId[]).map((b) => [BOXES[b].name, fmt(t.opened[b])])],
     ['Lint', [['In your pocket', fmt(run(s).lint)], ['Earned, ever', fmt(t.lintEarned)], ['Spent', fmt(t.lintSpent)], ['Best single sale', fmt(t.bestSale)], ['Things sold', fmt(t.soldItems)], ['Boxes sold to the raccoon', fmt(t.soldUnopened)]]],
@@ -43,7 +43,7 @@ export function StatsScreen() {
     ['Other people', [['Presents opened', fmt(t.gifts)], ['Presents sent', fmt(t.giftsMade)], ['Daily Dennises finished', fmt(t.dailies)]]],
   ];
   const share = async () => setSaid(SHARE_SAID[await shareText(
-    `Mostly Socks, so far\n${fmt(boxes)} boxes opened\n${RARITIES.map((r) => `${RARITY[r].symbol} ${RARITY[r].name}: ${fmt(t.found[r])}`).join('\n')}\n${run(s).rightFound ? 'Right one: found.' : `Right one: still out there, 1 in ${fmt(odds.oneIn)}.`}`)]);
+    `Mostly Socks, so far\n${fmt(boxes)} boxes opened\n${RARITIES.map((r) => `${RARITY[r].symbol} ${both(r)}: ${fmt(t.found[r])}`).join('\n')}\n${run(s).rightFound ? 'Right one: found.' : `Right one: still out there, 1 in ${fmt(odds.oneIn)}.`}`)]);
   return (
     <div class="scroll stats"><div class="wrap">
       <header class="stats-top">
@@ -67,7 +67,7 @@ export function StatsScreen() {
             const mine = items ? (t.found[r] / items) * 100 : 0;
             return (
               <tr key={r} class={`r-${r}`}>
-                <th scope="row"><RarityMark rarity={r} /></th><td>{fmt(t.found[r])}</td><td>{percent(mine)}</td><td>{percent(want[i]!)}</td>
+                <th scope="row">{r === 'sock' && s.runs.gloves ? <span class="rarity"><span aria-hidden="true">{RARITY.sock.symbol}</span><b>{both(r)}</b></span> : <RarityMark rarity={r} />}</th><td>{fmt(t.found[r])}</td><td>{percent(mine)}</td><td>{percent(want[i]!)}</td>
                 <td class="stats-bars" aria-hidden="true"><i style={{ transform: `scaleX(${mine / 100})` }} /><u style={{ left: `${want[i]}%` }} /></td>
               </tr>
             );
@@ -77,10 +77,10 @@ export function StatsScreen() {
       </section>
 
       <section class="panel stats-right">
-        <h2>The right {gloves ? 'glove' : 'sock'}</h2>
+        <h2>The right {thing()}</h2>
         {run(s).rightFound ? <p>Found. It’s with the other one.</p> : <>
           <p>{fmt(odds.found)} left ones so far. The next is <b>1 in {fmt(odds.oneIn)}</b> to be it, and it’s certain within {fmt(odds.guaranteedIn)}.</p>
-          <Meter value={odds.found} max={odds.found + odds.guaranteedIn} label={`Left ${gloves ? 'gloves' : 'socks'} found on the way to certain`} />
+          <Meter value={odds.found} max={odds.found + odds.guaranteedIn} label={`Left ${thing()}s found on the way to certain`} />
         </>}
       </section>
 

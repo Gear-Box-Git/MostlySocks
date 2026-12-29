@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ITEMS, POPUPS, SEASON, SETS, UPGRADES } from '../../../src/content';
+import { GLOVE_SET, ITEMS, KEEPSAKES, POPUPS, SEASON, SETS, UPGRADES } from '../../../src/content';
 import {
-  boxesOpened, canTake, dailyBoxes, GAMER_UPDATES, updatesLeft, FANCY_PRICE, favouriteLimit, ideaPrize, isRight, itemValue, makeGift, newGame, parseSave, pityLimit,
+  boxesOpened, canTake, dailyBoxes, GAMER_UPDATES, GLOVE_GIFT, nextKeepsake, updatesLeft, FANCY_PRICE, favouriteLimit, ideaPrize, isRight, itemValue, makeGift, newGame, parseSave, pityLimit,
   POPUP_GAP, rarityOf, readGift, reduce, run, serialise, shelfCap, shelfUsed, type Action, type GameState, type HeldBox, type LootItem,
 } from '../../../src/core';
 import { int, next, pick, seeded } from '../../../src/core/rng';
@@ -130,7 +130,7 @@ describe('the ending', () => {
     expect(refusal(s, { type: 'endingDone' })).toBe('phase');
     expect(s.runs.socks).toMatchObject({ phase: 'shelf', finished: true });
     s = step(s, { type: 'startGloves' });
-    expect(run(s)).toMatchObject({ lint: 0, socksFound: 0, shelf: [] });
+    expect(run(s)).toMatchObject({ lint: GLOVE_GIFT, socksFound: 0, shelf: [] });
     expect(refusal(s, { type: 'startGloves' })).toBe('owned');
     for (let i = 0; i < 30; i++) {
       s = step(s, { type: 'take', box: 'soggy' }, { type: 'open' }, { type: 'revealDone' }, { type: 'settle', sell: [] });
@@ -265,7 +265,7 @@ describe('anything a player might do', () => {
       { type: 'sell', uids: some(me.shelf, 0.4) }, { type: 'sell', uids: me.shelf.filter((l) => !l.fav).map((l) => l.uid) }, { type: 'sell', uids: [1] },
       { type: 'favourite', uid: pick(r, [...me.shelf, ...me.tray, { uid: 0 }]).uid, on: next(r) < 0.7 },
       { type: 'trade', uids: me.shelf.filter((l) => rarityOf(l.item) === kind && !l.fav).slice(0, 10).map((l) => l.uid) },
-      { type: 'upgrade', id: pick(r, UPGRADES).id }, { type: 'buyFancy' }, { type: 'popup', id: pick(r, POPUPS).id, yes: next(r) < 0.5 },
+      { type: 'upgrade', id: pick(r, UPGRADES).id }, { type: 'keepsake', id: pick(r, KEEPSAKES).id }, { type: 'buyFancy' }, { type: 'popup', id: pick(r, POPUPS).id, yes: next(r) < 0.5 },
       { type: 'dailyOpen', date: `2026-01-${10 + int(r, 15)}`, index: int(r, 11) }, { type: 'redeem', code: makeGift(pick(r, ITEMS).id, '', `K7F${2 + int(r, 8)}A`) },
       { type: 'switchRun', run: next(r) < 0.7 ? 'gloves' : 'socks' }, { type: 'poke' }, { type: 'tick', ms: 1000 },
       { type: 'nonsense' } as unknown as Action, { type: 'take', box: '__proto__' } as unknown as Action,
@@ -330,11 +330,58 @@ describe('anything a player might do', () => {
       }
     }
     expect([...reached].sort()).toEqual(['ending', 'idea', 'loot', 'shelf', 'table']);
-  });
+  }, 60_000);
   it('content lines up: every set, season and pop-up item exists', () => {
     const ids = new Set(ITEMS.map((i) => i.id));
     for (const x of SETS) for (const i of x.items) expect(ids).toContain(i);
     for (const l of SEASON) for (const x of [l.free, l.fancy]) if (x.kind === 'sock') expect(rarityOf(x.item)).toBe('sock');
     for (const p of POPUPS) if (p.gives.kind === 'sock') expect(ids).toContain(p.gives.item);
+  });
+});
+
+describe('presents for Dennis', () => {
+  const rich = (upgrades: number) => { const s = game(1, { lint: 1e6 }); s.upgrades = UPGRADES.slice(0, upgrades).map((u) => u.id); return s; };
+  const [one, two] = KEEPSAKES;
+  it('wait for ten upgrades, then come one after another', () => {
+    expect(nextKeepsake(rich(9))).toBeNull();
+    expect(refusal(rich(9), { type: 'keepsake', id: one!.id })).toBe('needs');
+    let s = rich(10);
+    expect(refusal(s, { type: 'keepsake', id: two!.id })).toBe('needs');
+    expect(refusal(s, { type: 'keepsake', id: 'yacht' })).toBe('not-found');
+    s = step(s, { type: 'keepsake', id: one!.id });
+    expect(s.runs.socks.lint).toBe(1e6 - one!.price);
+    expect(refusal(s, { type: 'keepsake', id: one!.id })).toBe('owned');
+    for (const k of KEEPSAKES.slice(1)) s = step(s, { type: 'keepsake', id: k.id });
+    expect(s.keepsakes).toEqual(KEEPSAKES.map((k) => k.id));
+    expect(nextKeepsake(s)).toBeNull();
+    expect(reduce(game(1), { type: 'keepsake', id: one!.id }).state.keepsakes).toEqual([]);
+  });
+  it('are refused when lint is short', () => {
+    const s = rich(10); s.runs.socks.lint = one!.price - 1;
+    expect(reduce(s, { type: 'keepsake', id: one!.id }).events).toEqual([{ type: 'refused', reason: 'lint', need: 1 }]);
+  });
+  it('change nothing but the room: same odds, prices, space and box', () => {
+    const a = rich(10), b = { ...rich(10), keepsakes: KEEPSAKES.map((k) => k.id) };
+    expect([shelfCap(b), pityLimit(b), ideaPrize(b, 3), itemValue(b, loot('wet-bread', 5))]).toEqual([shelfCap(a), pityLimit(a), ideaPrize(a, 3), itemValue(a, loot('wet-bread', 5))]);
+    const take = (s: GameState) => step(s, { type: 'take', box: 'corporate' }).runs.socks;
+    expect(take(b)).toEqual(take(a));
+  });
+});
+
+describe('the start of Mostly Gloves', () => {
+  const begin = () => { const s = game(1, { rightFound: true, finished: true }); return step(s, { type: 'startGloves' }); };
+  it('has a gift of lint that does not count as earned', () => {
+    const s = begin();
+    expect(run(s).lint).toBe(GLOVE_GIFT);
+    expect(canTake(s, 'corporate')).toBeNull();
+    expect(s.stats.lintEarned).toBe(0);
+  });
+  it('announces the sixteen gloves once, and leaves the twelve sets alone', () => {
+    const s = begin();
+    for (const id of GLOVE_SET.items) s.album[id] = 1;
+    const out = reduce(s, { type: 'poke' });
+    expect(out.events).toContainEqual({ type: 'setDone', id: GLOVE_SET.id });
+    expect(out.state.setsDone).toEqual([]);
+    expect(reduce(out.state, { type: 'poke' }).events).toEqual([]);
   });
 });

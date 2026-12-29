@@ -20,7 +20,7 @@ export const newStats = (): Stats => ({
 export const newGame = (seed: number = Math.floor(Math.random() * 2 ** 32), now: number = Date.now()): GameState => ({
   version: SAVE_VERSION, createdAt: now, rng: seeded(seed), nextUid: 1,
   run: 'socks', runs: { socks: newRun(), gloves: null },
-  album: {}, setsDone: [], upgrades: [], achievements: [],
+  album: {}, setsDone: [], upgrades: [], keepsakes: [], achievements: [],
   season: { damp: 0, level: 0, fancy: false },
   stickers: [], smallDennis: false, daily: null, redeemed: [], stats: newStats(), settings: { ...DEFAULT_SETTINGS },
   popupAt: 0, seen: [],

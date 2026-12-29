@@ -1,9 +1,9 @@
 /** A handful of items: face-down cardboard cards. Flip them, or slam them. The best one glows and goes last. */
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { isRight, rarityOf, type LootItem } from '../../core';
 import { Burst } from '../../art';
 import { audio } from '../../audio';
-import { Button, RarityMark, announce, cx, useReducedMotion } from '../kit';
+import { Button, RarityMark, announce, cx, rarityName, useReducedMotion } from '../kit';
 import { SkipButton } from './RevealBig';
 import { Pic, Clock, RANK, nameOf, speed, useHurry } from './RevealKit';
 
@@ -12,7 +12,7 @@ const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eig
 function columns(n: number, w: number, h: number) {
   let best = 1, size = 0;
   for (let c = 1; c <= n; c++) { const s = Math.min(w / c, h / Math.ceil(n / c) / 1.27); if (s > size + 0.5) { size = s; best = c; } }
-  return { cols: best, size: Math.min(168, size) };
+  return { cols: best, size: Math.min(260, size) };
 }
 
 export function Tens({ items, onDone }: { items: LootItem[]; onDone: () => void }) {
@@ -20,7 +20,7 @@ export function Tens({ items, onDone }: { items: LootItem[]; onDone: () => void 
   const clock = useRef<Clock>(undefined); const over = useRef(false); const slamming = useRef(false);
   const reduced = useReducedMotion(); const n = items.length;
   const [up, setUp] = useState<boolean[]>(() => items.map(() => false)); const now = useRef(up);
-  const [box, setBox] = useState({ cols: 5, size: 90 }); const [at, setAt] = useState(0); const [slam, setSlam] = useState(false);
+  const [box, setBox] = useState({ cols: 5, size: 90 }); const [at, setAt] = useState(0); const [slam, setSlam] = useState(false); const [rule, setRule] = useState(0);
   const right = isRight(items[n - 1]!.item);
   const left = up.filter((x) => !x).length;
 
@@ -28,7 +28,7 @@ export function Tens({ items, onDone }: { items: LootItem[]; onDone: () => void 
     const el = grid.current!; const fit = () => setBox(columns(n, el.clientWidth, el.clientHeight));
     fit(); const o = new ResizeObserver(fit); o.observe(el); return () => o.disconnect();
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const c = (clock.current = new Clock(speed()));
     root.current!.querySelectorAll('.rv-flip').forEach((el, i) => {
       if (reduced) c.play(el, { opacity: [0, 1] }, { duration: 300 });
@@ -46,15 +46,16 @@ export function Tens({ items, onDone }: { items: LootItem[]; onDone: () => void 
     const last = i === n - 1; const c = clock.current!; const el = card(i)!; const loot = items[i]!; const rarity = rarityOf(loot.item);
     if (last && now.current.some((x, j) => !x && j !== i)) {
       // The glowing one keeps its place in the queue.
-      audio.sfx('refuse'); announce('The glowing one goes last.');
-      if (!reduced) c.play(el, [0, -5, 5, -3, 0].map((r) => ({ transform: `rotate(${r}deg)` })), { duration: 280, fill: 'none' });
+      audio.sfx('refuse'); announce('Last one. Rules are rules.');
+      const mine = rule + 1; setRule(mine); c.after(1900, () => setRule((x) => (x === mine ? 0 : x)));
+      if (!reduced) c.play(el, [0, -7, 7, -6, 5, -3, 0].map((r) => ({ transform: `rotate(${r}deg)` })), { duration: 420, fill: 'none' });
       return;
     }
     if (last && right) { c.after(900, finish); return; }
     now.current = now.current.map((x, j) => x || j === i); setUp(now.current);
     const inner = el.querySelector('.rv-flip-in');
     const ms = reduced ? 220 : last ? 760 : quick ? 330 : 420;
-    if (reduced) c.play(el.querySelector('.rv-front'), { opacity: [0, 1] }, { duration: ms, fill: 'none' });
+    if (reduced) c.play(inner, { opacity: [0, 1] }, { duration: ms, fill: 'none' });
     else {
       const side = i % 2 ? 1 : -1; const lift = last ? 1.5 : 1.22;
       c.play(inner, [
@@ -70,7 +71,7 @@ export function Tens({ items, onDone }: { items: LootItem[]; onDone: () => void 
       });
     }
     audio.sfx(last ? 'flipGlow' : 'flip', { pitch: quick ? 0.9 + i * 0.045 : 1 });
-    if (!quick || last) announce(`${nameOf(loot.item)}. ${rarity === 'sock' ? 'Left sock' : ''}`);
+    if (!quick || last) announce(`${nameOf(loot.item)}, ${rarityName(rarity)}.`);
     c.after(ms * 0.9, () => {
       if (last) { if (RANK[rarity] < 3) audio.fanfare(rarity); return; }
       if (!quick && RANK[rarity] >= 2) audio.fanfare(rarity === 'mum' ? 'slaps' : rarity);
@@ -103,14 +104,15 @@ export function Tens({ items, onDone }: { items: LootItem[]; onDone: () => void 
           const last = i === n - 1; const rarity = rarityOf(l.item);
           return (
             <button type="button" key={l.uid} data-own-press class={cx('rv-flip', up[i] && 'is-up', last && 'is-glow', left === 1 && last && 'is-next')} tabIndex={i === at ? 0 : -1}
-              aria-label={up[i] ? `${nameOf(l.item)}, ${rarity === 'sock' ? 'left sock' : rarity}` : `Card ${i + 1} of ${n}, face down${last ? ', glowing, goes last' : ''}`}
+              aria-label={up[i] ? `${nameOf(l.item)}, ${rarityName(rarity)}` : `Card ${i + 1} of ${n}, face down${last ? ', glowing, goes last' : ''}`}
               onClick={() => { if (!slamming.current) flip(i); }} onKeyDown={(e) => move(e, i)} onFocus={() => setAt(i)}>
               {last && <span class="rv-glow"><Burst colour="#ffdd1f" spin={!reduced} /></span>}
               <span class="rv-dust">{Array.from({ length: 6 }, (_, k) => <i key={k} />)}</span>
               <span class="rv-flip-in">
                 <span class="rv-back"><b>?</b></span>
-                {!(last && right) && <span class={cx('rv-front', `r-${rarity}`)}><span class="rv-card-art"><Pic id={l.item} laminated={l.laminated} /></span><span class="rv-card-foot"><RarityMark rarity={rarity} name={false} /></span></span>}
+                {!(last && right) && <span class={cx('rv-front', `r-${rarity}`)}><span class="rv-card-art"><Pic id={l.item} laminated={l.laminated} /></span><span class="rv-card-foot">{up[i] && <RarityMark rarity={rarity} name={false} />}</span></span>}
               </span>
+              {last && rule > 0 && <span key={rule} class="rv-rule" aria-hidden="true">Last one. Rules are rules.</span>}
             </button>
           );
         })}

@@ -1,28 +1,31 @@
 /** The two interruptions. "Oh no" sets off an alarm. "Call your mum" stops everything. */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { rarityOf, type BoxId, type LootItem } from '../../core';
 import { CERTIFICATES } from '../../content';
 import { ItemArt, Rays } from '../../art';
 import { audio } from '../../audio';
+import { game } from '../../app/store';
 import { Button, announce, cx, useReducedMotion } from '../kit';
 import { Clock, Confetti, nameOf, printed, speed, throwConfetti, useArrival, useHurry } from './RevealKit';
+import { mumSays, notice } from './RevealWords';
 
-interface Props { loot: LootItem; from: BoxId; onDone: () => void }
+/** `count` is how many of them came at once. */
+interface Props { loot: LootItem; from: BoxId; count?: number; onDone: () => void }
 export const Big = (p: Props) => (rarityOf(p.loot.item) === 'mum' ? <Mum {...p} /> : <OhNo {...p} />);
 
-const NOTICES = ['Please leave the box in an orderly fashion.', 'This is not a drill. The drill is in the junk drawer.', 'Do not feed it. Do not name it.', 'Somebody hold the raccoon.', 'Staff to aisle nine. We have no aisles.', 'Remain damp and carry on.'];
-function OhNo({ loot, onDone }: Props) {
+function OhNo({ loot, count = 1, onDone }: Props) {
   const root = useRef<HTMLDivElement>(null); const clock = useRef<Clock>(undefined); const over = useRef(false);
   const reduced = useReducedMotion();
-  const [notice] = useState(() => NOTICES[Math.floor(Math.random() * NOTICES.length)]!);
+  const [words] = useState(() => (count > 2 ? `There are ${count} of them. At once.` : notice()));
   const finish = () => { if (over.current) return; over.current = true; onDone(); };
-  useEffect(() => {
+  useLayoutEffect(() => {
     const c = (clock.current = new Clock(speed())); const el = root.current!; const q = (s: string) => el.querySelector(s);
-    audio.fanfare('ohno'); announce(`Oh no. ${nameOf(loot.item)}.`);
+    audio.fanfare('ohno'); announce(`Oh no. ${nameOf(loot.item)}. ${words}`);
     if (reduced) { c.play(el, { opacity: [0, 1] }, { duration: 300 }); c.after(1900, finish); return () => c.stop(); }
     c.play(q('.rv-alarm-bg'), { transform: ['translateY(-101%)', 'translateY(0)'] }, { duration: 240, easing: 'cubic-bezier(.3,0,.2,1)' });
     el.querySelectorAll('.rv-hazard').forEach((h, i) => c.play(h, { transform: [`translateX(${i ? 100 : -100}%)`, 'translateX(0)'] }, { duration: 380, delay: 160, easing: 'cubic-bezier(.2,1.2,.4,1)' }));
     c.play(q('.rv-alarm-art'), [{ transform: 'scale(0) rotate(-40deg)' }, { transform: 'scale(1.18) rotate(6deg)', offset: 0.7 }, { transform: 'none' }], { duration: 460, delay: 330, easing: 'ease-out' });
+    c.play(q('.rv-alarm-name'), [{ transform: 'scale(1.8) rotate(8deg)', opacity: 0 }, { transform: 'scale(.95)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 900, easing: 'ease-in' });
     c.play(q('.rv-alarm-word'), [{ transform: 'scale(3)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 320, delay: 620, easing: 'ease-in' });
     c.play(q('.rv-alarm-in'), [0, -7, 6, -5, 4, -2, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 420, delay: 850 });
     el.querySelectorAll('.rv-bell').forEach((b, i) => c.play(b, [{ transform: 'rotate(-16deg)' }, { transform: 'rotate(16deg)' }], { duration: 130, iterations: 16, direction: 'alternate', delay: 420 + i * 60, easing: 'ease-in-out' }));
@@ -39,7 +42,7 @@ function OhNo({ loot, onDone }: Props) {
         <div class="rv-alarm-word"><Bell /><h2>OH NO</h2><Bell /></div>
         <div class="rv-alarm-art"><ItemArt id={loot.item} laminated={loot.laminated} /></div>
         <p class="rv-plate rv-alarm-name">{nameOf(loot.item)}</p>
-        <p class="rv-alarm-small">{notice}</p>
+        <p class="rv-alarm-small">{words}</p>
       </div>
     </div>
   );
@@ -56,12 +59,12 @@ function Mum({ loot, from, onDone }: Props) {
   const settle = () => { if (!still_.current) { still_.current = true; setStill(true); } };
   const skip = () => { clock.current?.stop(); settle(); };
   const safe = useArrival(root, still);
-  const name = nameOf(loot.item);
-  useEffect(() => {
+  const name = nameOf(loot.item); const [says] = useState(() => mumSays(game.value.stats.found.mum));
+  useLayoutEffect(() => {
     // Everything stops first. Then it does not.
     const c = (clock.current = new Clock(1)); const el = root.current!; const q = (s: string) => el.querySelector(s);
     audio.cutMusic(5200);
-    announce(`Call your mum. ${name}. ${printed(from, 'mum')} chance. She'll be thrilled.`);
+    announce(`Call your mum. ${name}. ${printed(from, 'mum')} chance. ${says}`);
     if (reduced) { audio.fanfare('mum'); c.play(el, { opacity: [0, 1] }, { duration: 500 }); c.after(900, settle); return () => c.stop(); }
     c.play(el, { opacity: [0, 1] }, { duration: 160 });
     c.play(q('.rv-mum-rays'), { opacity: [0, 0, 1] }, { duration: 700, easing: 'ease-out' });
@@ -87,7 +90,7 @@ function Mum({ loot, from, onDone }: Props) {
       <div class="rv-mum-stage"><div class="rv-mum-disc" /><div class="rv-mum-art"><ItemArt id={loot.item} laminated={loot.laminated} /></div></div>
       <div class="rv-mum-say">
         <p class="rv-plate">{name}</p>
-        <p class="rv-mum-odds">{printed(from, 'mum')} chance. She’ll be thrilled.</p>
+        <p class="rv-mum-odds">{printed(from, 'mum')} chance. {says}</p>
       </div>
       <Confetti n={reduced ? 0 : 30} el={paper} />
       <div class="rv-cert">

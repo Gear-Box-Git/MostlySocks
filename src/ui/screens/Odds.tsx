@@ -53,7 +53,7 @@ export function OddsScreen() {
             <table>
               <caption class="sr">Odds for each item in {b.name}</caption>
               <thead><tr><th scope="col">Rarity</th><th scope="col">Chance</th><th scope="col">Sells for</th></tr></thead>
-              <tbody>{RARITIES.map((x, i) => <tr key={x} class={`r-${x}`}><th scope="row"><RarityMark rarity={x} /></th><td>{b.odds[i]}%</td><td>{fmt(RARITY[x].value * b.mult)}</td></tr>)}</tbody>
+              <tbody>{RARITIES.map((x, i) => <tr key={x} class={`r-${x}`}><th scope="row"><RarityMark rarity={x} item={id === 'daily' ? 'plain-left' : undefined} /></th><td>{b.odds[i]}%</td><td>{fmt(RARITY[x].value * b.mult)}</td></tr>)}</tbody>
             </table>
           </section>
         );

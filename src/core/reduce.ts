@@ -1,15 +1,15 @@
-import { ACHIEVEMENTS, POPUPS, SEASON, SETS, UPGRADES } from '../content';
+import { ACHIEVEMENTS, GLOVE_SET, KEEPSAKES, POPUPS, SEASON, SETS, UPGRADES } from '../content';
 import { makeBox, readClue } from './box';
 import { isRight, poolOf, rarityOf, RIGHT_ID } from './items';
 import { next, pick } from './rng';
 import { cleanSettings } from './settings';
 import {
-  boxesOpened, canTake, cluesAllowed, FANCY_PRICE, favouriteLimit, fits, ideaPrize, itemValue, pityLimit, popupReady, priceOf,
+  boxesOpened, canTake, cluesAllowed, FANCY_PRICE, favouriteLimit, fits, ideaPrize, itemValue, nextKeepsake, pityLimit, popupReady, priceOf,
   rightOdds, run, SEASON_LEVELS, seasonNeed, setProgress, shelfCap, shelfUsed, spaceFor, perkSum,
 } from './select';
 import { DAILY_PICKS, dailyBoxes, isDate, readGift } from './social';
 import { newRun } from './state';
-import { BOXES, IDEA, REGRET } from './tables';
+import { BOXES, GLOVE_GIFT, IDEA, REGRET } from './tables';
 import {
   RARITIES, type Action, type GameEvent, type GameState, type IdeaState, type ItemId, type LootItem, type Reduce, type RefusalReason, type SeasonReward,
 } from './types';
@@ -321,6 +321,17 @@ function act(d: GameState, a: Action, emit: Emit): Refusal | void {
       d.upgrades = [...d.upgrades, u.id];
       return emit({ type: 'upgraded', id: u.id });
     }
+    case 'keepsake': {
+      if (r.phase === 'ending') return no('phase');
+      const k = KEEPSAKES.find((x) => x.id === a.id);
+      if (!k) return no('not-found');
+      if (d.keepsakes.includes(k.id)) return no('owned');
+      if (nextKeepsake(d)?.id !== k.id) return no('needs');
+      const poor = spend(d, k.price);
+      if (poor) return poor;
+      d.keepsakes = [...d.keepsakes, k.id];
+      return emit({ type: 'keepsake', id: k.id });
+    }
     case 'buyFancy': {
       if (r.phase === 'ending') return no('phase');
       if (d.season.fancy) return no('owned');
@@ -382,7 +393,11 @@ function act(d: GameState, a: Action, emit: Emit): Refusal | void {
     // -------------------------------------------------------------- everything else
     case 'poke': d.stats.pokes++; return;
     case 'seen':
-      if (typeof a.key === 'string' && a.key.length <= 60 && !d.seen.includes(a.key)) d.seen = [...d.seen, a.key].slice(-500);
+      // `name@3` is a marker that moves: only the newest one of each name is kept.
+      if (typeof a.key === 'string' && a.key.length <= 60 && !d.seen.includes(a.key)) {
+        const mark = a.key.includes('@') ? a.key.slice(0, a.key.indexOf('@') + 1) : null;
+        d.seen = [...(mark ? d.seen.filter((k) => !k.startsWith(mark)) : d.seen), a.key].slice(-500);
+      }
       return;
     case 'settings': d.settings = cleanSettings({ ...d.settings, ...a.patch }, d.settings); return;
     // A tab left asleep is not play, so one tick counts for a minute at most.
@@ -396,7 +411,7 @@ function act(d: GameState, a: Action, emit: Emit): Refusal | void {
       if (d.runs.gloves) return no('owned');
       if (!d.runs.socks.finished) return no('locked');
       if (r.phase !== 'shelf') return no('phase');
-      d.runs.gloves = newRun();
+      d.runs.gloves = { ...newRun(), lint: GLOVE_GIFT };
       d.run = 'gloves';
       return;
     case 'switchRun':
@@ -418,6 +433,12 @@ function settleProgress(d: GameState, emit: Emit) {
     }
   };
   sets();
+  // The glove set is a joke with no perk, so it stays out of `setsDone` and its count of twelve.
+  const all = setProgress(d, GLOVE_SET.id);
+  if (all.have === all.of && !d.seen.includes(GLOVE_SET.id)) {
+    d.seen = [...d.seen, GLOVE_SET.id].slice(-500);
+    emit({ type: 'setDone', id: GLOVE_SET.id });
+  }
   let spent = 0;
   for (let l = 0; l < d.season.level; l++) spent += seasonNeed(l);
   const before = d.season.level;

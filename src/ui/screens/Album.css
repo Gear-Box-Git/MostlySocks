@@ -98,7 +98,7 @@
 .al-minis{grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}
 .al-sheet .al-portrait{padding:10px}.al-sheet .al-portrait svg{width:min(50%,150px)}
 }
-@media (max-height:519px){
+@media (max-height:519px) and (min-width:481px){
 .al-tabs b{font-size:1.05rem}.al-tabs button{min-height:44px;flex-direction:row;gap:8px}.al-tabs{max-width:none}
 .al-chips{flex:1 1 auto}
 .al-sheet{width:min(100%,760px)}.al-sheet .al-detail{grid-template-columns:190px 1fr}.al-sheet .al-portrait{grid-row:1/4;align-self:start}.al-sheet .al-portrait svg{width:80%}

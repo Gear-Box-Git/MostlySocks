@@ -15,7 +15,7 @@ export function ShopPopupDialog({ popup: p }: { popup: ShopPopup }) {
   const [ended, setEnded] = useState<string | null>(null); const [at, setAt] = useState({ x: 0, y: 0, n: 0 });
   const no = useRef<HTMLDivElement>(null); const yes = useRef<HTMLDivElement>(null); const card = useRef<HTMLDivElement>(null);
   const keys = useRef(false); const busy = useRef(0);
-  const close = () => { current.value = null; };
+  const close = () => { current.value = null; }; const short = p.price - lint;
   useEffect(() => {
     audio.sfx('popup'); const t = setTimeout(() => line('shop-popup'), 350);
     const k = () => { keys.current = true; }; addEventListener('keydown', k, true);
@@ -39,7 +39,8 @@ export function ShopPopupDialog({ popup: p }: { popup: ShopPopup }) {
 
   /** Twice at most, inside the card, never over Yes. Not for keys, screen readers, reduced motion or large text. */
   const dodge = (e: PointerEvent, touch: boolean) => {
-    const clear = keys.current || still || s.settings.textSize === 'large' || at.n >= DODGES;
+    // Nobody who can't say yes should have to chase the no.
+    const clear = short > 0 || keys.current || still || s.settings.textSize === 'large' || at.n >= DODGES;
     if (clear || performance.now() - busy.current < 180) return;
     // Taps made by a screen reader arrive as a point with no size.
     if (touch ? e.pointerType !== 'touch' || e.width <= 1 : e.pointerType !== 'mouse') return;
@@ -60,9 +61,9 @@ export function ShopPopupDialog({ popup: p }: { popup: ShopPopup }) {
     audio.sfx('dodge', { pitch: 1 + at.n * 0.15 }); setAt({ x: to.x, y: to.y, n: at.n + 1 });
   };
 
-  const short = p.price - lint; const [first, ...rest] = p.lines; const g = p.gives;
+  const [first, ...rest] = p.lines; const g = p.gives;
   return (
-    <Modal title={p.title.replace('*', '')} bare class="pp" onClose={ended ? close : () => answer(false)}>
+    <Modal title={p.title.replace('*', '')} bare class="pp" about={ended ? undefined : 'pp-what'} onClose={ended ? close : () => answer(false)}>
       <div class="pp-card" ref={card}>
         <h2 class="pp-title">{ended ? 'All done' : p.title}</h2>
         {ended ? (
@@ -79,15 +80,15 @@ export function ShopPopupDialog({ popup: p }: { popup: ShopPopup }) {
               <div class="pp-pic"><Dennis skin="nice" mood="happy" /></div>
               <div class="pp-words"><p class="pp-lead">{first}</p>{rest.map((l) => <p key={l}>{l}</p>)}{p.was && <p class="pp-was">{p.was}</p>}</div>
             </div>
-            <p class="pp-price">{p.price ? <><LintIcon size={26} /><b>{fmt(p.price)} lint</b><span>You have {fmt(lint)}.</span></> : <><Icon name="tick" size={22} /><b>Free</b><span>No lint needed.</span></>}</p>
+            <p class="pp-price" id="pp-price">{p.price ? <><LintIcon size={26} /><b>{fmt(p.price)} lint</b><span>You have {fmt(lint)}.</span></> : <><Icon name="tick" size={22} /><b>Free</b><span>No lint needed.</span></>}</p>
             <div class="pp-acts">
-              <div ref={yes} class="pp-yes"><Button tone="lime" big sound={null} why={short > 0 ? `You are ${fmt(short)} lint short` : undefined} onClick={() => answer(true)}>{p.yes}</Button></div>
+              <div ref={yes} class="pp-yes"><Button tone="lime" big sound={null} why={short > 0 ? `You are ${fmt(short)} lint short` : undefined} onClick={() => answer(true)}>{p.yes}<small class="pp-pay">{p.price ? `Pay ${fmt(p.price)} lint` : 'Free'}</small></Button></div>
               <div ref={no} class={cx('pp-no', at.n >= DODGES && 'pp-puffed')} style={{ transform: `translate(${at.x}px,${at.y}px)` }}
                 onPointerEnter={(e) => dodge(e, false)} onPointerDown={(e) => dodge(e, true)}>
                 <button type="button" class="btn" onClick={() => { if (keys.current || performance.now() - busy.current > 350) answer(false); }}><span class="btn-face">{p.no}</span></button>{at.n >= DODGES && <small aria-hidden="true">out of breath</small>}
               </div>
             </div>
-            <p class="pp-small">{p.small}</p>
+            <p class="pp-small" id="pp-what">{p.small}</p>
           </>
         )}
       </div>

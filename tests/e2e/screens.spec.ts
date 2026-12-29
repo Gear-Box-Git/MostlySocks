@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test';
 import type { GameState } from '../../src/core';
 import { cutOff, lowContrast, smallTargets } from './audit';
-import { expect, goTo, settled, test } from './game';
+import { expect, goTo, pressTill, settled, test } from './game';
 import { finished, fresh, luckyIdea, player, QUICK, rich, rightNext, saved, some, step } from './seeds';
 
 const take = (box: 'soggy' | 'nice' | 'gamer' | 'corporate' | 'pity') => ({ type: 'take', box }) as const;
@@ -20,12 +20,13 @@ const SCREENS: Record<string, { state: () => GameState | undefined; then?: (page
   'shelf, full': { state: () => rich({ shelf: [...some('sock', 40), ...some('junk', 30), ...some('slaps', 24), ...some('ohno', 16), ...some('mum', 12), ...some('sock', 40)] }) },
   'pity box waiting': { state: () => rich({ pityBoxes: 1 }) },
   'table, Soggy': { state: () => step(player(), take('soggy')) },
+  'table, clues on a big box': { state: () => step(rich(), take('corporate'), { type: 'clue', clue: 'shake' }, { type: 'clue', clue: 'sniff' }) },
   'table, with an offer': { state: () => step(rich(), take('gamer'), { type: 'clue', clue: 'shake' }) },
   'one thing': { state: () => step(rich(), take('nice'), open, done) },
   'ten things': { state: () => step(rich(), take('gamer'), open, done) },
   'forty things': { state: () => step(rich(), take('corporate'), open, done) },
   'idea': { state: () => luckyIdea() },
-  'idea, a sock': { state: () => luckyIdea(QUICK, false), then: (p) => p.getByRole('button', { name: /deeper/i }).click().then(() => expect(p.getByRole('button', { name: /deeper/i })).toHaveCount(0)) },
+  'idea, a sock': { state: () => luckyIdea(QUICK, false), then: (p) => pressTill(p.getByRole('button', { name: /deeper/i }), async () => !(await p.getByRole('button', { name: /deeper/i }).count())) },
   'ending, the pair': { state: () => { const s = step(rightNext(), take('soggy'), open, done); return { ...s, seen: [...s.seen, 'ending-socks-turned', 'ending-socks-pair'] }; } },
   'ending, gloves?': { state: () => { const s = step(rightNext(), take('soggy'), open, done); return { ...s, seen: [...s.seen, 'ending-socks-turned', 'ending-socks-pair', 'ending-socks-ask'] }; } },
   'after the ending': { state: () => finished() },
@@ -33,6 +34,7 @@ const SCREENS: Record<string, { state: () => GameState | undefined; then?: (page
   'album': { state: () => rich(), then: place('Album') },
   'album, nearly empty': { state: () => player(), then: place('Album') },
   'room': { state: () => rich(), then: place('Room') },
+  'machine, filled': { state: () => rich({ shelf: [...some('sock', 14), ...some('junk', 9, 5)] }), then: async (p) => { await goTo(p, 'Machine'); await p.getByRole('button', { name: /fill it/i }).click(); } },
   'machine': { state: () => rich(), then: place('Machine') },
   'season': { state: () => rich(), then: place('Season') },
   'daily': { state: () => rich(), then: place('Daily Dennis') },

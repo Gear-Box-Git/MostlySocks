@@ -71,7 +71,7 @@ export function GiftsScreen() {
             <ul class="gifts-grid">
               {list.map((id) => (
                 <li key={id}><button type="button" class={cx('gifts-item', `r-${rarityOf(id)}`)} onClick={() => { audio.sfx('tap'); setPicked(id); }}>
-                  <ItemArt id={id} /><b>{ITEM[id]?.name}</b><span><RarityMark rarity={rarityOf(id)} name={false} /></span>
+                  <ItemArt id={id} /><b>{ITEM[id]?.name}</b><span><RarityMark rarity={rarityOf(id)} item={id} name={false} /></span>
                 </button></li>
               ))}
             </ul>
@@ -84,7 +84,7 @@ export function GiftsScreen() {
         <Modal title={`A present from ${got.from}`} onClose={() => setGot(null)}>
           <div class="gifts-got">
             <div class={cx('gifts-pic', 'gifts-unwrap')}><ItemArt id={got.item.item} /></div>
-            <RarityMark rarity={rarityOf(got.item.item)} />
+            <RarityMark rarity={rarityOf(got.item.item)} item={got.item.item} />
             <h3>{ITEM[got.item.item]?.name}</h3><p>{ITEM[got.item.item]?.blurb}</p>
             {say.value && <Bubble side="up">{say.value.text}</Bubble>}
             <Button tone="lime" data-autofocus onClick={() => setGot(null)}>Put it on the shelf</Button>

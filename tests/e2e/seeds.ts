@@ -36,7 +36,7 @@ export function hunt(make: (seed: number) => GameState, ok: (s: GameState) => bo
   for (let seed = 1; seed <= tries; seed++) { const s = make(seed); if (ok(s)) return s; }
   throw new Error('no seed fits');
 }
-let uid = 1;
+let uid = 1_000_001; // far above anything a seed box is given
 export const loot = (item: string, mult = 1, extra: Partial<LootItem> = {}): LootItem => ({ uid: uid++, item, mult, ...extra });
 export const many = (n: number, item: string, mult = 1): LootItem[] => Array.from({ length: n }, () => loot(item, mult));
 /** One of each of the first `n` items of a rarity. */

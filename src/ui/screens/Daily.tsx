@@ -1,5 +1,5 @@
 /** Daily Dennis: the same ten boxes for everyone on the date. Five to open, nothing to miss. */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { BOXES, DAILY_BOXES, DAILY_PICKS, RARITIES, RARITY, dailyBoxes, rarityOf, run, type DennisMood, type ItemId } from '../../core';
 import { ITEM } from '../../content';
 import { Dennis, ItemArt, Rays, type DennisSkin } from '../../art';
@@ -36,13 +36,15 @@ export function dailyText(date: string, items: readonly ItemId[]) {
 export function DailyScreen() {
   const s = game.value; const layout = useLayout();
   const [date, setDate] = useState(localDate);
-  const [last, setLast] = useState<{ index: number; sold: boolean } | null>(null);
+  const [last, setLast] = useState<{ date: string; index: number; item: ItemId; sold: boolean } | null>(null);
   const [said, setSaid] = useState(''); const [others, setOthers] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
   const boxes = useMemo(() => dailyBoxes(date), [date]);
   useEffect(() => { line('daily'); }, []);
-  // If midnight goes by, the page simply has new boxes next time it is looked at.
+  // If midnight goes by, the page simply has new boxes next time it is looked at. Yesterday's result goes with yesterday.
   useEffect(() => { const f = () => { if (!document.hidden) setDate(localDate()); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
+
+  useLayoutEffect(() => { setLast(null); setSaid(''); setOthers(false); }, [date]);
 
   const picked = s.daily?.date === date ? s.daily.picked : [];
   const done = picked.length >= DAILY_PICKS;
@@ -57,7 +59,7 @@ export function DailyScreen() {
     const e = events.find((x) => x.type === 'daily'); if (e?.type !== 'daily') return;
     const id = e.items[0]!.item, rarity = rarityOf(id);
     const sold = events.some((x) => x.type === 'sold');
-    setLast({ index, sold });
+    setLast({ date, index, item: id, sold });
     audio.sfx('flip'); audio.fanfare(rarity);
     line(`got-${rarity}`);
     announce(`Box ${index + 1}: ${ITEM[id]?.name}. ${RARITY[rarity].name}. ${sold ? 'The shelf was full, so it was sold.' : 'It is on your shelf.'} ${e.done ? 'That was your fifth.' : `${DAILY_PICKS - picked.length - 1} to go.`}`);
@@ -80,7 +82,7 @@ export function DailyScreen() {
   const row = layout === 'desktop' ? 5 : 4;
   useKeys({ ArrowRight: () => move(1), ArrowLeft: () => move(-1), ArrowDown: () => move(row), ArrowUp: () => move(-row) });
 
-  const id = last ? boxes[last.index]!.items[0]! : null;
+  const id = last?.date === date ? last.item : null;
   return (
     <div class={cx('daily', `daily-${layout}`)}>
       <Rays cy={70} />
@@ -114,7 +116,7 @@ export function DailyScreen() {
           {id && last && (
             <div class="panel daily-last" key={last.index}>
               <div class="daily-pic"><ItemArt id={id} /></div>
-              <div><RarityMark rarity={rarityOf(id)} /><h2>{ITEM[id]?.name}</h2><p>{ITEM[id]?.blurb}</p><p><b>{last.sold ? 'Shelf full, so it was sold.' : 'It’s on your shelf.'}</b></p></div>
+              <div><RarityMark rarity={rarityOf(id)} item={id} /><h2>{ITEM[id]?.name}</h2><p>{ITEM[id]?.blurb}</p><p><b>{last.sold ? 'Shelf full, so it was sold.' : 'It’s on your shelf.'}</b></p></div>
             </div>
           )}
           {!id && say.value && <Bubble side="up">{say.value.text}</Bubble>}

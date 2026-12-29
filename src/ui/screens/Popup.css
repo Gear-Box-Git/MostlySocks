@@ -11,6 +11,7 @@
 .pp-price b{font:400 1.3rem/1.1 var(--display)}
 .pp-acts{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:14px 18px 12px}
 .pp-yes{flex:1 1 60%}.pp-yes .btn{width:100%}.pp-yes .btn-big{font-size:1.3rem}.pp-yes .btn-face{padding-inline:12px}
+.pp-pay{flex-basis:100%;font:800 .9rem/1.2 var(--body)}
 .pp-no{position:relative;z-index:3;flex:0 1 auto;max-width:44%;transition:transform .16s cubic-bezier(.3,1.5,.5,1)}
 .pp-no .btn{rotate:9deg}.pp-no .btn-face{background:#c1ab86;padding:10px 18px}
 .pp-no>small{position:absolute;left:50%;top:calc(100% + 1px);translate:-50% 0;white-space:nowrap;font:800 .8rem/1 var(--body);color:#6b3a18}

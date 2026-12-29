@@ -5,6 +5,7 @@
 import { h, render, type ComponentChild } from 'preact';
 import { RARITY, rarityOf, type DennisMood, type ItemId, type Rarity, type RunId } from '../core';
 import { ITEM } from '../content';
+import { game } from '../app/store';
 import { Dennis, Glove, ItemArt, Logo, Raccoon, Sock } from '../art';
 
 export type ShareResult = 'shared' | 'copied' | 'downloaded' | 'cancelled' | 'failed';
@@ -116,7 +117,7 @@ const DRAW: { [K in ShareImageOpts['kind']]: (c: Ctx, o: Extract<ShareImageOpts,
     await art(c, h(ItemArt, { id: o.item, laminated: o.laminated }), W / 2, 312, 370);
     label(c, def?.name ?? 'A mystery', W / 2, 508, 50, -2);
     label(c, o.note ?? 'Found in a talking box', W / 2, 588, 26, 0, INK, CREAM);
-    await art(c, h(Dennis, { mood: (r.id === 'sock' ? 'meh' : 'wow') as DennisMood, open: true }), 1050, 350, 270, 242 / 310);
+    await art(c, h(Dennis, { mood: (r.id === 'sock' ? 'meh' : 'wow') as DennisMood, open: true, stickers: game.value.stickers }), 1050, 350, 270, 242 / 310);
     await art(c, h(Logo, { colour: CREAM }), 134, 330, 220, 0.53, -4);
   },
   async set(c, o) {
@@ -143,7 +144,7 @@ const DRAW: { [K in ShareImageOpts['kind']]: (c: Ctx, o: Extract<ShareImageOpts,
     words(c, gloves ? 'A MATCHING PAIR OF GLOVES' : 'A MATCHING PAIR', W / 2, 66, 82, YELLOW, 1080, INK);
     await art(c, h(Art, { ...look, mirrored: true }), W / 2 - 84, 316, 190);
     await art(c, h(Art, look), W / 2 + 84, 316, 190);
-    await art(c, h(Dennis, { mood: 'happy', open: true }), 1010, 400, 300, 242 / 310);
+    await art(c, h(Dennis, { mood: 'happy', open: true, stickers: game.value.stickers }), 1010, 400, 300, 242 / 310);
     await art(c, h(Raccoon, { mood: 'shock' }), 170, 400, 190, 1.36);
     words(c, 'You did it. Was it worth it?', W / 2, 548, 38, INK);
     label(c, `${o.boxes.toLocaleString('en-AU')} boxes opened`, W / 2, 597, 24, 0, INK, CREAM);
@@ -160,7 +161,7 @@ const DRAW: { [K in ShareImageOpts['kind']]: (c: Ctx, o: Extract<ShareImageOpts,
       words(c, r.symbol, x, 244, 96, id === 'mum' ? '#d99a12' : r.colour, 150);
       words(c, r.name, x, 338, 22, id === 'slaps' || id === 'ohno' ? '#ffffff' : INK, 146);
     }
-    await art(c, h(Dennis, { mood: 'happy', open: true }), W / 2, 462, 270, 242 / 310);
+    await art(c, h(Dennis, { mood: 'happy', open: true, stickers: game.value.stickers }), W / 2, 462, 270, 242 / 310);
     label(c, 'Five of the same ten boxes', W / 2, 592, 28, 0, INK, CREAM);
   },
 };

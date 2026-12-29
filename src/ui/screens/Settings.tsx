@@ -4,8 +4,9 @@ import { useMemo, useRef, useState } from 'preact/hooks';
 import { boxesOpened, exportCode, importCode, run, type GameState, type Settings } from '../../core';
 import { Dennis, Icon } from '../../art';
 import { audio } from '../../audio';
-import { dispatch, eraseGame, game, go, line, refused, replaceGame, saveProblem } from '../../app/store';
+import { dispatch, eraseGame, game, go, line, refused, replaceGame } from '../../app/store';
 import { Button, Modal, announce, fmt } from '../kit';
+import { SaveNotice } from '../SaveNotice';
 import { copyText, saveFile } from '../share';
 import './Settings.css';
 
@@ -20,7 +21,7 @@ function Volume({ k, label, test }: { k: 'music' | 'sfx' | 'voice'; label: strin
       <output for={`set-${k}`}>{v}%</output></div>
   );
 }
-function Switch({ k, label, note, flip }: { k: 'muted' | 'subtitles' | 'quickReveals' | 'popups' | 'highContrast'; label: string; note?: string; flip?: boolean }) {
+function Switch({ k, label, note, flip }: { k: 'muted' | 'subtitles' | 'quickReveals' | 'popups' | 'highContrast' | 'letterKeys'; label: string; note?: string; flip?: boolean }) {
   const on = game.value.settings[k] !== !!flip;
   return (
     <button type="button" class="set-switch" role="switch" aria-checked={on} onClick={() => { set({ [k]: !game.value.settings[k] }); audio.sfx('tap'); }}>
@@ -42,7 +43,7 @@ export function SettingsScreen() {
   return (
     <div class="scroll set"><div class="wrap">
       <header><h1>Settings</h1><p>Nothing in here changes the odds.</p></header>
-      {saveProblem.value && <p class="set-problem" role="alert">{saveProblem.value}</p>}
+      <SaveNotice place="settings" />
       <div class="set-cols">
         <Sect title="Sound">
           <Switch k="muted" flip label="Sound" note="Everything, or nothing" />
@@ -63,8 +64,9 @@ export function SettingsScreen() {
         {s.runs.socks.finished && <Runs s={s} />}
         <Save s={s} />
         <Sect title="Keyboard">
+          <Switch k="letterKeys" label="Letter and number keys" note="Off means one stray key, or a word said to your device, can’t do anything" />
           <dl class="set-keys">
-            {[['Tab', 'Move between buttons'], ['Arrows', 'Browse boxes and cards'], ['Enter', 'Confirm'], ['Space', 'Hurry things along'], ['Escape', 'Skip, or close'], ['1 2 3', 'Shake, sniff, lick']].map(([k, v]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}
+            {[['Tab', 'Move between buttons'], ['Arrows', 'Browse boxes and cards'], ['Enter', 'Confirm'], ['Space', 'Hurry things along'], ['Escape', 'Skip, or close'], ['1 2 3', 'Shake, sniff, lick'], ['R', 'Ask the raccoon'], ['S', 'Sell unopened, once he’s made an offer'], ['P', 'Poke Dennis']].map(([k, v]) => <div key={k} class={/^[1RSP]/.test(k!) && !s.settings.letterKeys ? 'set-off' : undefined}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}
           </dl>
         </Sect>
         <Sect title="Take it with you">

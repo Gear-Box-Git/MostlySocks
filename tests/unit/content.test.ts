@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ACHIEVEMENTS, CERTIFICATES, CREDITS, GLOVES, ITEM, ITEMS, ITEMS_BY_RARITY, LINES, MEETINGS, POPUPS, RACCOON_LINES,
+  ACHIEVEMENTS, CERTIFICATES, CREDITS, GLOVE_SET, GLOVES, KEEPSAKES, MEETING_SHORTS, MUM_CAPTIONS, NEAR_STAMPS, SOCK_HEADLINES, ITEM, ITEMS, ITEMS_BY_RARITY, LINES, MEETINGS, POPUPS, RACCOON_LINES,
   RIGHT_SOCK_ITEM, SEASON, SETS, SPECIALS, STICKERS, UPGRADES,
 } from '../../src/content';
+import { KEEPSAKE_ART } from '../../src/art/keepsakes';
+import { DESK, PHONE } from '../../src/art/room';
 import type { GameState, LineTrigger, SockPattern } from '../../src/core/types';
 
 /** Typed as a record so that a new trigger in the contract breaks this file until it is listed. */
 const TRIGGERS: Record<LineTrigger, true> = {
+  'near-match': true,
   idle: true, greeting: true, return: true, poked: true,
   'pick-soggy': true, 'pick-nice': true, 'pick-gamer': true, 'pick-corporate': true, 'pick-pity': true, 'cant-afford': true, 'shelf-full': true,
   'shake-yes': true, 'shake-no': true, 'sniff-yes': true, 'sniff-no': true, lick: true,
@@ -35,7 +38,8 @@ function strings(v: unknown): string[] {
   if (v && typeof v === 'object') return Object.values(v).flatMap(strings);
   return [];
 }
-const EVERYTHING = strings([ITEMS, SPECIALS, GLOVES, SETS, UPGRADES, ACHIEVEMENTS, SEASON, STICKERS, POPUPS, LINES, RACCOON_LINES, MEETINGS, CERTIFICATES, CREDITS]);
+const EVERYTHING = strings([ITEMS, SPECIALS, GLOVES, SETS, UPGRADES, ACHIEVEMENTS, SEASON, STICKERS, POPUPS, LINES, RACCOON_LINES, MEETINGS, CERTIFICATES, CREDITS,
+  GLOVE_SET, KEEPSAKES, MEETING_SHORTS, MUM_CAPTIONS, NEAR_STAMPS, SOCK_HEADLINES]);
 
 const zero = { soggy: 0, nice: 0, gamer: 0, corporate: 0, pity: 0, daily: 0 };
 const run = () => ({
@@ -51,7 +55,7 @@ const state = (over: object = {}): GameState => ({
     shakes: 0, sniffs: 0, licks: 0, trades: 0, tradeDoubles: 0, ideasFound: 0, ideasDeepest: 0, ideasLost: 0, pityBoxes: 0, popupsSeen: 0,
     popupsYes: 0, popupsNo: 0, gifts: 0, giftsMade: 0, dailies: 0, meetings: 0, pokes: 0, bestSale: 0, longestDry: 0, playMs: 0,
   },
-  settings: { music: 1, sfx: 1, voice: 1, muted: false, motion: 'system', subtitles: true, quickReveals: false, popups: true, textSize: 'normal', highContrast: false },
+  settings: { music: 1, sfx: 1, voice: 1, muted: false, motion: 'system', subtitles: true, quickReveals: false, popups: true, textSize: 'normal', highContrast: false, letterKeys: true },
   ...over,
 }) as unknown as GameState;
 
@@ -208,20 +212,67 @@ describe('lines', () => {
     const story = LINES.filter((l) => l.on === 'lost-sock');
     const after = story.map((l) => l.after!);
     expect(after[0]).toBe(0);
-    expect(after.at(-1)).toBeGreaterThanOrEqual(8000);
+    // Half of players have the sock by 6,800, so it has to be told by then.
+    expect(after.at(-1)).toBeGreaterThanOrEqual(5500);
+    expect(after.at(-1)).toBeLessThanOrEqual(6000);
     for (let i = 1; i < after.length; i++) expect(after[i]!).toBeGreaterThan(after[i - 1]!);
     for (const l of story) expect(l.run).toBe('socks');
   });
+  it('tells the story of the raccoon\u2019s glove in order, in the gloves run only', () => {
+    const story = LINES.filter((l) => l.on === 'gloves' && l.after !== undefined);
+    expect(story.length).toBeGreaterThanOrEqual(8);
+    const after = story.map((l) => l.after!);
+    expect(after[0]).toBe(0);
+    expect(after.at(-1)).toBeLessThanOrEqual(600);
+    expect(after).toEqual([...after].sort((a, b) => a - b));
+    for (const l of LINES.filter((x) => x.on === 'gloves')) expect(l.run).toBe('gloves');
+  });
+  it('has a pool big enough for what is said most', () => {
+    const count = (t: LineTrigger) => LINES.filter((l) => l.on === t && l.run !== 'gloves').length;
+    expect(count('pick-soggy')).toBeGreaterThanOrEqual(35);
+    expect(count('near-match')).toBeGreaterThanOrEqual(12);
+    for (const t of ['pick-nice', 'pick-gamer', 'pick-corporate'] as const) expect(count(t)).toBeGreaterThanOrEqual(16);
+  });
   it('keeps to a length that fits a speech bubble', () => {
-    for (const l of [...LINES, ...RACCOON_LINES]) expect(l.text.length, l.text).toBeLessThanOrEqual(105);
+    for (const l of [...LINES, ...RACCOON_LINES, ...KEEPSAKES.flatMap((k) => [...k.moment, ...(k.later ?? [])])]) expect(l.text.length, l.text).toBeLessThanOrEqual(105);
     const long = LINES.filter((l) => l.text.length > 90).length;
     expect(long / LINES.length).toBeLessThan(0.05);
   });
 });
 
 describe('extras', () => {
+  it('has eight presents for Dennis, each a bit dearer than the last', () => {
+    expect(KEEPSAKES).toHaveLength(8);
+    unique(KEEPSAKES.map((k) => k.id));
+    KEEPSAKES.forEach((k, i) => {
+      expect(k.price).toBeGreaterThan(KEEPSAKES[i - 1]?.price ?? 25_000);
+      expect(k.price).toBeLessThanOrEqual(180_000);
+      for (const m of [k.moment, k.later ?? k.moment]) { expect(m.length).toBeGreaterThanOrEqual(2); expect(m.length).toBeLessThanOrEqual(3); }
+      expect(UPGRADES.some((u) => u.id === k.id)).toBe(false);
+    });
+  });
+  it('draws every present, and has a place for it in both rooms', () => {
+    expect(Object.keys(KEEPSAKE_ART).sort()).toEqual(KEEPSAKES.map((k) => k.id).sort());
+    for (const p of [DESK, PHONE]) {
+      expect([...p.gifts.map(([id]) => id), 'night-light', 'tissue-paper'].sort()).toEqual(KEEPSAKES.map((k) => k.id).sort());
+    }
+  });
+  it('has headlines, stamps and captions', () => {
+    expect(SOCK_HEADLINES.length).toBeGreaterThanOrEqual(30);
+    unique(SOCK_HEADLINES.map((h) => h.text));
+    expect(SOCK_HEADLINES[0]).toEqual({ text: 'Left sock. Again.' });
+    const first = SOCK_HEADLINES.filter((h) => h.first);
+    expect(first.length).toBeGreaterThanOrEqual(8);
+    for (const h of first) expect(h.text).not.toMatch(/again|another|usual|still|more|last|knew/i);
+    for (const h of SOCK_HEADLINES) expect(h.text.length).toBeLessThanOrEqual(28);
+    expect(NEAR_STAMPS[0]).toBe('SO CLOSE');
+    unique(NEAR_STAMPS); unique(MUM_CAPTIONS); unique(MEETING_SHORTS);
+    expect(MUM_CAPTIONS.length).toBeGreaterThanOrEqual(10);
+    expect(MEETING_SHORTS).toHaveLength(20);
+    expect(GLOVE_SET.items).toHaveLength(16);
+  });
   it('has meetings, certificates and credits', () => {
-    expect(MEETINGS).toHaveLength(14);
+    expect(MEETINGS).toHaveLength(26);
     unique(MEETINGS.map((m) => m.title));
     for (const m of MEETINGS) expect(m.beats).toHaveLength(3);
     expect(Object.keys(CERTIFICATES).sort()).toEqual(ITEMS_BY_RARITY.mum.map((i) => i.id).sort());
@@ -237,5 +288,6 @@ describe('house rules', () => {
     banned(/\b(overdue|due (for|a)|you're due|hot streak|cold streak|feeling lucky|luck(ier)? (is )?(turning|changing))\b/i));
   it('uses Australian spelling', () =>
     banned(/\b(color\w*|favorite\w*|gray|mom|organize\w*|realize\w*|apologize\w*|recognize\w*|center|neighbor\w*|honor|license to|pajamas)\b/i));
+  it('opens quotes the right way round', () => banned(/(^|[\s(“])’|‘(\s|$)|(^|[\s(])”/));
   it('uses curly punctuation and tidy spacing', () => banned(/['"]|  |^\s|\s$/));
 });

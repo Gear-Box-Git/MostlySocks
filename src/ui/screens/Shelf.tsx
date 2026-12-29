@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BOXES, RARITIES, SHELF_BOXES, boxesOpened, canTake, pityLimit, priceOf, run, scripted, updatesLeft, GAMER_UPDATES, shelfCap, shelfUsed,
+  BOXES, RARITIES, SHELF_BOXES, boxesOpened, canTake, nextGoal, pityLimit, priceOf, run, scripted, updatesLeft, GAMER_UPDATES, shelfCap, shelfUsed,
   type BoxId, type DennisMood, type ShelfBoxId,
 } from '../../core';
-import { Dennis, Hand, SpeechTail } from '../../art';
+import { Burst, Dennis, Raccoon, SpeechTail } from '../../art';
 import { audio } from '../../audio';
-import { dispatch, game, go, hadSave, line, maybePopup, popup, say, shuffling, takeBox } from '../../app/store';
-import { Button, Meter, RarityMark, announce, cx, fmt, useKeys, useLayout, useReducedMotion } from '../kit';
+import { dispatch, game, go, hadSave, hush, line, maybePopup, popup, say, shuffling, speak, story, takeBox } from '../../app/store';
+import { Button, Meter, RarityMark, announce, cx, fmt, thing as thingNow, useArrival, useKeys, useLayout, useReducedMotion } from '../kit';
 import { SQUASH, Says, idleLine, move, oncePerPress, poke, useTalk, useTimers } from './ShelfTalk';
 import { Parcel, RoomHints, SockPile } from './ShelfScenery';
 import './Shelf.css';
@@ -14,7 +14,6 @@ import './Shelf.css';
 // Kept between visits to the shelf, but not worth saving.
 let last: ShelfBoxId = 'soggy';
 let greeted = false;
-let lostAt = boxesOpened(game.value) - 3;
 let nearSaid = false;
 
 const MOOD: Record<ShelfBoxId, DennisMood> = { soggy: 'meh', nice: 'happy', gamer: 'wow', corporate: 'meh' };
@@ -39,25 +38,33 @@ export function ShelfScreen() {
   const [fresh, setFresh] = useState<ShelfBoxId | null>(null);
   const track = useRef<HTMLDivElement>(null); const aim = useRef<number | null>(null); const body = useRef<HTMLSpanElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const pity = r.pityBoxes > 0 && !notNow; const thing = s.run === 'gloves' ? 'glove' : 'sock';
+  const pity = r.pityBoxes > 0 && !notNow; const thing = thingNow();
   const at = SHELF_BOXES.indexOf(sel); const busy = shuffling.value;
 
   // ---- arriving
+  /** The carousel moved by itself: the button under the thumb now costs something else, so it waits a moment. */
+  const [moved, setMoved] = useState(0); const ready = useArrival(moved ? 600 : priceOf(s, sel) ? 250 : 0, moved || undefined);
   useEffect(() => {
-    maybePopup();
     root.current?.querySelector<HTMLElement>('.shelf-take button')?.focus({ preventScroll: true });
     const g = game.value; const n = boxesOpened(g); const me = run(g);
+    // Wrapped boxes come off the back of the shelf one at a time, the first time they can be afforded. Nothing else gets a word in.
+    const news = SHELF_BOXES.filter((b) => !isShown(b) && me.lint >= priceOf(g, b) && !(b === 'gamer' && updatesLeft(g)));
+    if (!news.length) maybePopup();
     const near = me.pity >= pityLimit(g) - 10; if (!near) nearSaid = false;
-    if (popup.value || say.value || me.pityBoxes) { /* somebody is already talking */ }
+    // A remark left over from the last screen gives way to the story, and to nothing else.
+    const left = say.value; hush();
+    if (popup.value) { /* the shop is talking */ }
+    else if (me.pityBoxes) { if (g.stats.opened.corporate > 0) speak('It’s not much. I wrapped it myself.', 'tender'); }
+    else if (greeted && !news.length && story()) { /* the one thing worth stopping for */ }
+    else if (left) say.value = left;
     else if (!greeted) line(n && hadSave ? 'return' : 'greeting');
-    else if (n - lostAt >= 6 && line('lost-sock')) lostAt = n;
     else if (near && !nearSaid) { nearSaid = true; line('pity-near'); }
     greeted = true;
-    // Wrapped boxes come off the back of the shelf one at a time, the first time they can be afforded.
-    SHELF_BOXES.filter((b) => !isShown(b) && me.lint >= priceOf(g, b) && !(b === 'gamer' && updatesLeft(g))).forEach((b, i) => later(() => {
-      dispatch({ type: 'seen', key: seenKey(b) }); audio.sfx('flap', { pitch: 1 + i * 0.2 }); setFresh(b);
+    news.forEach((b, i) => later(() => {
+      dispatch({ type: 'seen', key: seenKey(b) }); setFresh(b); setSel(b); setMoved(i + 1); slideTo(SHELF_BOXES.indexOf(b), true);
+      audio.sfx('flap', { pitch: 1 + i * 0.2 }); audio.sfx('setDone', { delay: 0.35 });
       announce(`Unwrapped: ${BOXES[b].name}, ${priceText(priceOf(g, b))}.`);
-    }, 600 + i * 900));
+    }, 600 + i * 1700));
   }, []);
   // ---- small talk when nothing has happened for a while
   useEffect(() => {
@@ -80,7 +87,7 @@ export function ShelfScreen() {
   };
   const choose = (b: ShelfBoxId, scroll = true) => {
     if (b === sel) return;
-    const i = SHELF_BOXES.indexOf(b); setSel(b); if (b === fresh) setFresh(null);
+    const i = SHELF_BOXES.indexOf(b); setSel(b); setFresh(null);
     audio.sfx('tap', { pitch: 0.9 + i * 0.12 });
     if (scroll) slideTo(i, true);
   };
@@ -96,17 +103,16 @@ export function ShelfScreen() {
   };
   useEffect(() => () => clearTimeout(settle.current), []);
 
-  const take = (b: ShelfBoxId | 'pity' = sel) => {
+  const take = ready((b: ShelfBoxId | 'pity') => {
     if (shuffling.value) return;
     if (b !== 'pity') last = b;
     takeBox(b);
     if (shuffling.value) announce('Soggy Dennis is shuffling back on to the shelf.');
-  };
+  });
   const step = (d: number) => { const b = SHELF_BOXES[at + d]; if (b && !pity) { choose(b); announce(boxLabel(b)); } };
   useKeys({
     ArrowLeft: () => step(-1), ArrowRight: () => step(1), ArrowUp: () => step(-1), ArrowDown: () => step(1),
     Enter: (e) => { if (!e.repeat) take(pity ? 'pity' : sel); },
-    p: () => poke(body.current, reduced),
   });
 
   const boxLabel = (b: ShelfBoxId) => {
@@ -134,16 +140,18 @@ export function ShelfScreen() {
     );
   }
 
+  const coon = speech?.who === 'raccoon'; const goal = nextGoal(s).find((g) => g.kind !== 'box' || g.id !== sel);
   const def = BOXES[sel]; const price = priceOf(s, sel); const shown = isShown(sel); const no = canTake(s, sel); const short = Math.max(0, price - r.lint);
-  const heading = <h1>Choose wisely</h1>;
   const slide = (b: ShelfBoxId, i: number) => {
     const on = b === sel; const p = priceOf(s, b); const dear = r.lint < p; const seen = isShown(b); const d = BOXES[b];
     const shy = dear && !on; const speaking = on && talking && speech?.who === 'dennis';
     const mood: DennisMood = speaking ? speech!.mood : dear ? 'sleepy' : MOOD[b];
     return (
       <button key={b} type="button" class={cx('shelf-box', on && 'is-on', dear && 'is-dear', !seen && 'is-wrapped', shy && 'is-shy', fresh === b && 'is-fresh')}
-        aria-pressed={on} aria-label={`${boxLabel(b)}${on ? '. Selected, press again to take' : ''}`} onClick={() => { if (!on) choose(b); else take(b); }}>
+        aria-pressed={on} aria-label={`${boxLabel(b)}${on ? '. Press to poke him' : ''}`} onClick={() => { if (!on) choose(b); else poke(body.current, reduced); }}
+        onKeyDown={(e) => { if (e.key === 'Enter' && on) { e.preventDefault(); if (!e.repeat) take(b); } }}>
         <span class="shelf-stand">
+          {fresh === b && <span class="shelf-burst"><Burst colour="#fff3dc" spin={!reduced} /></span>}
           <span class={cx('shelf-dennis', b === 'soggy' && busy && 'is-shuffling')}>
             <span class="shelf-body" ref={on ? body : undefined}>
               {seen ? <Dennis skin={b} mood={mood} open={b === 'gamer' && !dear} talking={speaking} look={on ? 0 : Math.sign(at - i) * 0.7}
@@ -163,19 +171,20 @@ export function ShelfScreen() {
     <div class="shelf" ref={root} onKeyDownCapture={oncePerPress}>
       <RoomHints />
       <div class="shelf-top">
-        <div class="shelf-pity"><span>Pity {r.pity} of {pityLimit(s)}</span><Meter value={r.pity} max={pityLimit(s)} label="Pity" /></div>
+        <div class="shelf-pity" aria-hidden="true"><span>Pity {r.pity} of {pityLimit(s)}</span><Meter value={r.pity} max={pityLimit(s)} label="Pity" /></div>
         {r.pityBoxes > 0 && <Button tone="pink" onClick={() => setNotNow(false)}>Pity box</Button>}
-        {heading}
+        <h1>Choose wisely</h1>
       </div>
       <div class="shelf-row">
         <SockPile found={r.socksFound} gloves={s.run === 'gloves'} />
         <div class="shelf-track" ref={track} role="group" aria-label="Boxes on the shelf" onScroll={layout === 'phone' ? onScroll : undefined} data-clip-ok>
           {SHELF_BOXES.map(slide)}
         </div>
-        {speech && <div class="shelf-say" style={layout === 'desktop' ? { '--at': at } : undefined}><Says speech={speech} tail={layout === 'desktop' ? [18, 40, 62, 84][at] : 50} /></div>}
+        {coon && <span class="shelf-coon" key="coon"><Raccoon mood="cool" talking={talking} /></span>}
+        {speech && <div class={cx('shelf-say', coon && 'is-coon')} style={layout === 'desktop' && !coon ? { '--at': at } : undefined}><Says speech={speech} tail={coon ? 86 : layout === 'desktop' ? [18, 40, 62, 84][at] : 50} /></div>}
       </div>
       <div class="shelf-under">
-        <div class="shelf-dots" aria-hidden="true">{SHELF_BOXES.map((b) => <i key={b} class={cx(b === sel && 'is-on')} />)}</div>
+        {goal && <p class="shelf-goal"><b>Next:</b> {goal.text}</p>}
         <div class="shelf-info" key={sel}>
           {shown ? <>
             <div class="shelf-name"><h2>{def.name}</h2><p>{def.tagline}</p>
@@ -192,14 +201,12 @@ export function ShelfScreen() {
         </div>
         {no === 'shelf-full' && <p class="shelf-full" role="status"><b>No room.</b> {shelfUsed(s)} of {shelfCap(s)} spaces used. Sort your loot, or have a free one.</p>}
         <div class="shelf-actions">
-          <Button class="shelf-pokebtn" sound={null} aria-label="Poke Dennis" onClick={() => poke(body.current, reduced)}><Hand size={40} />Poke</Button>
           <span class="shelf-take" onClick={() => { if (no === 'lint' && !busy) line('cant-afford'); }}>
             {no === 'shelf-full' ? <Button tone="lime" big onClick={() => go('album')}>Sort your loot</Button>
-              : <Button tone="lime" big sound={null} onClick={() => take()} why={busy ? 'Hang on, he’s shuffling back' : no === 'lint' ? `${fmt(short)} lint short` : no === 'locked' ? (short ? `${fmt(short)} lint short` : `${updatesLeft(s)} updates to go`) : undefined}>Take it</Button>}
+              : <Button tone="lime" big sound={null} onClick={() => take(sel)} why={busy ? 'Hang on, he’s shuffling back' : no === 'lint' ? `${fmt(short)} lint short` : no === 'locked' ? (short ? `${fmt(short)} lint short` : `${updatesLeft(s)} updates to go`) : undefined}>Take it, {price ? `${fmt(price)} lint` : 'free'}</Button>}
           </span>
         </div>
       </div>
-      {fresh && fresh !== sel && layout === 'phone' && <div class="shelf-news"><Button tone="pink" onClick={() => choose(fresh)}>Unwrapped: {BOXES[fresh].name}</Button></div>}
     </div>
   );
 }

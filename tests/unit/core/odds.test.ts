@@ -85,8 +85,9 @@ describe('the right sock', () => {
     expect(rightChance(8998, 'socks')).toBeLessThan(0.02);
     expect(rightChance(8999, 'socks')).toBe(1);
     expect(rightChance(0, 'gloves')).toBe(1e-6);
-    expect(rightChance(100, 'gloves')).toBe(2e-6);
-    expect(rightChance(1799, 'gloves')).toBe(1);
+    expect(rightChance(60, 'gloves')).toBe(2e-6);
+    expect(rightChance(1078, 'gloves')).toBeLessThan(0.14);
+    expect(rightChance(1079, 'gloves')).toBe(1);
     expect(rightOdds(game(1, { socksFound: 1000 }))).toEqual({ p: 4e-7, oneIn: 2_500_000, found: 1000, guaranteedIn: 8000 });
     expect(rightOdds(game(1, { socksFound: 8999 }))).toMatchObject({ p: 1, oneIn: 1, guaranteedIn: 1 });
     expect(rightOdds(game(1, { socksFound: 5, rightFound: true }))).toMatchObject({ p: 0, guaranteedIn: 0 });

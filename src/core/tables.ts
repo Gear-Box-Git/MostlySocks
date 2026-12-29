@@ -20,7 +20,11 @@ export const RARITY: Record<Rarity, RarityDef> = {
 
 export const RIGHT_SOCK = { baseOneIn: 10_000_000, doubleEvery: 500, guaranteedAt: 9000 } as const;
 /** Mostly Gloves is the same joke, told faster. */
-export const RIGHT_GLOVE = { baseOneIn: 1_000_000, doubleEvery: 100, guaranteedAt: 1800 } as const;
+export const RIGHT_GLOVE = { baseOneIn: 1_000_000, doubleEvery: 60, guaranteedAt: 1080 } as const;
+/** Lint found in the fingers of the first glove, so the second run starts at the top of the shelf. */
+export const GLOVE_GIFT = 6000;
+/** Presents for Dennis can be bought once this many upgrades are owned. */
+export const KEEPSAKES_AFTER = 10;
 export const PITY_LIMIT = 100;
 export const IDEA = { oneIn: 60, basePrize: 500, maxDepth: 10, deeper: 0.5 } as const;
 export const REGRET = { feed: 10, doubleChance: 0.1 } as const;

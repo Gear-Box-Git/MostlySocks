@@ -3,14 +3,15 @@ import type { RefObject } from 'preact';
 import { memo } from 'preact/compat';
 import { useEffect, useRef } from 'preact/hooks';
 import {
-  BOXES, fits, isRight, itemValue, pityLimit, priceOf, rarityOf, revealSpeed, run, SHELF_BOXES, shelfCap, shelfUsed,
+  BOXES, boxesOpened, fits, isRight, itemValue, pityLimit, priceOf, rarityOf, revealSpeed, run, SHELF_BOXES, shelfCap, shelfUsed,
   type BoxId, type GameState, type ItemId, type LootItem, type Rarity, type ShelfBoxId,
 } from '../../core';
 import { GLOVES, ITEM, ITEMS_BY_RARITY } from '../../content';
 import { ConfettiPiece, ItemArt, type DennisSkin } from '../../art';
 import { audio } from '../../audio';
-import { dispatch, game, line, refused, takeBox } from '../../app/store';
+import { dispatch, game, hush, line, refused, say, speak, story, storyDue, takeBox } from '../../app/store';
 import { fmt } from '../kit';
+import { FIRST_SAID } from './RevealWords';
 
 // ---------------------------------------------------------------- the clock
 type Kf = Keyframe[] | PropertyIndexedKeyframes;
@@ -75,10 +76,16 @@ export function useHurry(root: RefObject<HTMLElement | null>, active: boolean, h
       if (document.querySelector('[role=dialog]') || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Escape') { e.preventDefault(); f.current.skip(); }
       if (e.key !== ' ') return;
+      // Space on a control outside the cards belongs to that control.
+      const on = (e.target as HTMLElement).closest?.('button,a,input,select,[role=button],[role=switch]');
+      if (on && !on.classList.contains('rv-flip')) return;
       e.preventDefault(); e.stopPropagation();
       if (!e.repeat) { f.current.hurry(); start(); }
     };
-    const up = (e: KeyboardEvent) => { if (e.key === ' ') { e.preventDefault(); end(); } };
+    const up = (e: KeyboardEvent) => {
+      if (e.key !== ' ') return;
+      end(); const on = (e.target as HTMLElement).closest?.('button'); if (!on || on.classList.contains('rv-flip')) e.preventDefault();
+    };
     const pd = (e: PointerEvent) => { if (e.button || (e.target as HTMLElement).closest('[data-own-press]')) return; down = true; start(); };
     const pu = (e: PointerEvent) => { end(); if (down && !(e.target as HTMLElement).closest('button')) f.current.hurry(); down = false; };
     const menu = (e: Event) => e.preventDefault();
@@ -101,12 +108,15 @@ export function useArrival(root: RefObject<HTMLElement | null>, on: boolean) {
     const t = setTimeout(() => {
       const el = root.current; if (!el) return;
       if (document.querySelector('[role=dialog]')) return;
+      // Somebody who has gone to look at something else is left there.
+      const at = document.activeElement; if (at && at !== document.body && !el.contains(at)) return;
       (el.querySelector<HTMLElement>('[data-main]') ?? el).focus({ preventScroll: true });
     }, LOCK);
     // Somebody still hammering Space or the screen is still hurrying. Wait until they stop.
     const early = () => performance.now() - from.current < LOCK;
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
+      const at = e.target as HTMLElement; if (at !== document.body && !root.current?.contains(at)) return;
       if (early()) from.current = performance.now(); else if (!e.repeat) return;
       e.preventDefault(); e.stopPropagation();
     };
@@ -145,44 +155,56 @@ export const SKIN: Record<BoxId, DennisSkin> = { soggy: 'soggy', nice: 'nice', g
 export const printed = (from: BoxId, rarity: Rarity) => `${BOXES[from].odds[RANK[rarity]]}%`;
 
 // ---------------------------------------------------------------- settling
-/** The same box again, after this lot is dealt with: what it costs, or why not. */
-export function another(from: BoxId | null, sold: readonly LootItem[], kept: readonly LootItem[]) {
+/** The box somebody is working through, so a pity or free box in between does not lose their place. */
+let usual: ShelfBoxId = 'soggy';
+export type Next = ShelfBoxId | 'pity';
+/** What to open next once this lot is dealt with: a pity box that is waiting, the same again, or else the free one. Never a dead end. */
+export function another(from: BoxId | null, sold: readonly LootItem[], kept: readonly LootItem[]): { box: Next; text: string; note?: string } {
   const s = game.value; const r = run(s);
-  const box: ShelfBoxId = SHELF_BOXES.includes(from as ShelfBoxId) ? (from as ShelfBoxId) : 'soggy';
+  if (r.pityBoxes > 0) return { box: 'pity', text: 'take the pity box' };
+  const box = SHELF_BOXES.includes(from as ShelfBoxId) ? (usual = from as ShelfBoxId) : usual;
+  if (box === 'soggy') return { box, text: from === 'soggy' ? 'take another free box' : 'take the free box' };
   const price = priceOf(s, box);
   const short = price - r.lint - sold.reduce((n, l) => n + itemValue(s, l), 0);
+  if (short > 0) return { box: 'soggy', text: 'take the free box', note: `${fmt(short)} lint short of another ${fmt(price)} box` };
   const then = { ...r, shelf: [...r.shelf, ...kept] };
   const after = { ...s, runs: s.run === 'gloves' ? { ...s.runs, gloves: then } : { ...s.runs, socks: then } };
-  const why = short > 0 ? `${fmt(short)} lint short`
-    : box !== 'soggy' && shelfUsed(after) > shelfCap(s) * 0.9 ? 'The shelf is too full for another' : undefined;
-  return { box, text: price ? `another ${fmt(price)} lint box` : 'another free box', why };
+  if (shelfUsed(after) > shelfCap(s) * 0.9) return { box: 'soggy', text: 'take the free box', note: `Shelf too full for another ${fmt(price)} box` };
+  return { box, text: `take another ${fmt(price)} lint box` };
 }
 export const roomFor = (kept: readonly LootItem[]) => fits(game.value, kept);
 
-export function settle(sell: number[], next?: ShelfBoxId) {
+let toldAt = -1e9;
+export function settle(sell: number[], next?: Next) {
   const events = dispatch({ type: 'settle', sell });
   if (refused(events)) { audio.sfx('refuse'); return; }
   const sold = events.find((e) => e.type === 'sold');
   const n = sold?.type === 'sold' ? sold.count : 0;
   audio.sfx(n > 1 ? 'sellLots' : n ? 'sell' : 'keep');
+  // A piece of his story that only just started goes along to the next screen. Any other remark stays behind.
+  const told = say.value?.story && performance.now() - toldAt < 3500 ? say.value : null;
+  if (!told) hush();
   if (run(game.value).phase !== 'shelf') return; // an Idea of Dennis was in there too
-  if (next) takeBox(next);
-  else if (Math.random() < 0.4) line(n > 1 ? 'sold-lots' : n ? 'sold' : 'kept');
+  if (next) { takeBox(next); if (told) say.value = told; }
+  else if (!told && !storyDue()) line(n > 1 ? 'sold-lots' : n ? 'sold' : 'kept', { quiet: 0.6 });
 }
 
-/** One remark after a reveal, about whatever is most worth remarking on. Often he lets it pass. */
-export function remark(tray: readonly LootItem[], fresh: Set<number>, near = false) {
+/** One remark after a reveal, about whatever is most worth remarking on. His own story comes before filler, and often he lets it pass. */
+export function remark(tray: readonly LootItem[], fresh: Set<number>, near = false): boolean {
   const s = game.value; const r = run(s);
+  if (s.run === 'socks' && boxesOpened(s) <= 1) { speak(FIRST_SAID); return true; }
   const best = tray.reduce((a, b) => (rank(b) > rank(a) ? b : a));
   const k = rarityOf(best.item); const x = Math.random();
-  const limit = pityLimit(s);
-  if (k === 'mum' || k === 'ohno') return line(`got-${k}`);
-  if (near && x < 0.4) return line('near-miss');
-  if (r.pity >= limit - 15 && x < 0.55) return line('pity-near');
-  if (r.pity >= 40 && k !== 'slaps' && x < 0.12) return line('bad-streak');
-  if (fresh.size && x < 0.5) return line('got-new');
-  if (!fresh.size && tray.length === 1 && x > 0.8) return line('got-duplicate');
-  return x < 0.9 ? line(`got-${k}`) : false;
+  if (k === 'mum' || (k === 'ohno' && (tray.length < 16 || fresh.has(best.uid)))) return line(`got-${k}`);
+  if (story()) { toldAt = performance.now(); return true; }
+  // The exact mirror of the one he lost.
+  if (s.run === 'socks' && r.socksFound > 40 && !r.rightFound && tray.length < 16 && tray.some((l) => l.item === 'plain-left') && Math.random() < 0.35 && line('near-match')) return true;
+  if (near && x < 0.5) return line('near-miss');
+  if (r.pity >= pityLimit(s) - 15 && !r.pityBoxes && x < 0.4) return line('pity-near');
+  if (r.pity >= 40 && RANK[k] < 2 && x < 0.12) return line('bad-streak');
+  if (fresh.size && x < 0.32) return line('got-new');
+  if (!fresh.size && tray.length === 1 && x > 0.88) return line('got-duplicate');
+  return line(`got-${k}`, { quiet: k === 'slaps' ? 0.15 : 0.65 });
 }
 
 // ---------------------------------------------------------------- confetti

@@ -16,6 +16,8 @@ build and the offline download (one HTML file) come from the same source. All ar
 - **Gift codes** make a copy worth 0 lint that can't be traded. Each code works once per save.
 - **Season damp:** one per item opened. Levels are real up to 50. The "of 900" is the joke, and the credits of the pass say so.
 - **Popup lint gifts** are small and pop-ups are rate limited by boxes opened, never by a clock.
+- **Keepsakes:** eight presents for Dennis, unlocked once ten upgrades are owned. They give things to save for late on and change no odds, prices or space.
+- **Talk:** `line()` deals from shuffled bags. `story()` tells Dennis's lost-sock story in order, at most one line every five boxes (three in the gloves run).
 - **Mostly Gloves** is a second `RunState`: fresh lint and shelf, shared album, upgrades and settings. Sock names and art are swapped for gloves.
 
 ## Module APIs (stick to these names)

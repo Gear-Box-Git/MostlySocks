@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { boxesOpened, run } from '../../core';
 import { Dennis, Icon, ItemArt, Logo, Raccoon, Rays, Sock, type IconName } from '../../art';
-import { game, go, saveProblem, takeBox, type Screen } from '../../app/store';
+import { game, go, takeBox, type Screen } from '../../app/store';
 import { audio } from '../../audio';
+import { SaveNotice } from '../SaveNotice';
 import { Button, cx, useKeys, useReducedMotion } from '../kit';
 import { Says, poke, useTalk } from './ShelfTalk';
 import './Title.css';
@@ -22,7 +23,6 @@ export function TitleScreen() {
   const dennis = useRef<HTMLSpanElement>(null); const [burst, setBurst] = useState(0);
   const play = () => { go('play'); if (fresh) takeBox('soggy'); };
   useKeys({ Enter: (e) => { if (!e.repeat) { audio.sfx('tap'); play(); } } });
-  const problem = saveProblem.value;
   const socks = useMemo(() => ARC.map(([x, y, turn, k, dye], i) => (
     <span key={i} class={cx('title-sock', i > 1 && i < 7 && 'title-mid')} style={{ left: `${x}%`, top: `${y}%`, '--k': k, animationDelay: `${-i * 0.7}s` }}>
       <span style={{ rotate: `${turn}deg` }}><Sock base={DYE[dye]![0]} accent="#fff3dc" pattern="stripes" /></span>
@@ -53,12 +53,7 @@ export function TitleScreen() {
       </div>
       <h1 class="title-logo"><span class="sr">Mostly {s.run === 'gloves' ? 'Gloves' : 'Socks'}</span><Logo gloves={s.run === 'gloves'} /></h1>
       <div class="title-foot">
-        {problem && (
-          <div class="title-problem" role="alert">
-            <b>{problem.startsWith('This browser') ? 'Your game may not be kept' : 'Your save would not open'}</b>
-            <span>{problem}{problem.startsWith('This browser') ? '' : ' A copy of it has been kept in this browser. Nothing was thrown away.'}</span>
-          </div>
-        )}
+        <SaveNotice place="title" />
         <Button tone="lime" big class="title-play" onClick={play}>{fresh ? 'Play' : 'Carry on'}</Button>
         <div class="title-links">{link('settings', 'settings', 'Settings')}{link('odds', 'odds', 'Odds')}{link('credits', 'credits', 'Credits')}</div>
         <p class="title-small">No real money, ever. Lint only, and lint is worthless. <span>Version {__APP_VERSION__}</span></p>

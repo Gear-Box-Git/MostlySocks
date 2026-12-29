@@ -5,8 +5,8 @@ export { newGame, SAVE_VERSION } from './state';
 export { DEFAULT_SETTINGS } from './settings';
 export {
   boxesOpened, canTake, cluesAllowed, DRAWER_SOCKS, duplicates, FANCY_PRICE, favouriteLimit, feedPick, fits, has, ideaPrize,
-  itemValue, offerRange, pityLimit, popupNow, popupReady, POPUP_GAP, priceOf, revealSpeed, rightChance, rightOdds, run, scripted,
-  SEASON_LEVELS, seasonNeed, seasonProgress, sellAllButNew, updatesLeft, setProgress, shelfCap, shelfUsed,
+  itemValue, nextGoal, nextKeepsake, restingMood, offerRange, pityLimit, popupNow, popupReady, POPUP_GAP, priceOf, revealSpeed, rightChance, rightOdds, roomReady, run, scripted, setGoals,
+  SEASON_LEVELS, seasonNeed, seasonProgress, sellAllButNew, updatesLeft, setProgress, shelfCap, shelfUsed, type Goal,
 } from './select';
 export { isRight, rarityOf, RIGHT_ID } from './items';
 export { exportCode, importCode, parseSave, serialise, type LoadResult } from './save';

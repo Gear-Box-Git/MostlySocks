@@ -1,25 +1,23 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { BOXES, RARITY, boxesOpened, cluesAllowed, run, type ClueKind, type ClueResult, type DennisMood, type HeldBox } from '../../core';
-import { Dennis, Hand, Raccoon, type DennisSkin } from '../../art';
+import { BOXES, RARITIES, RARITY, boxesOpened, cluesAllowed, run, type ClueKind, type DennisMood, type HeldBox } from '../../core';
+import { Dennis, Hand, Raccoon, SpeechTail, type DennisSkin } from '../../art';
 import { audio } from '../../audio';
 import { dispatch, game, line, raccoonLine } from '../../app/store';
-import { Button, RarityMark, announce, cx, fmt, useKeys, useReducedMotion } from '../kit';
+import { Button, RarityMark, announce, cx, fmt, rarityName, thing as thingNow, useArrival, useKeys, useReducedMotion } from '../kit';
 import { SQUASH, Says, move, oncePerPress, poke, useTalk, useTimers } from './ShelfTalk';
+import { FLOOR, truth, worth } from './TableClues';
 import { BigTongue, Light, Nose, Whiffs } from './TableParts';
 import './Table.css';
 
-const CLUES: { kind: ClueKind; name: string; asks: string; ms: number }[] = [
-  { kind: 'shake', name: 'Shake', asks: 'Anything Kinda slaps or better?', ms: 760 },
-  { kind: 'sniff', name: 'Sniff', asks: 'Anything Oh no or better?', ms: 1000 },
-  { kind: 'lick', name: 'Lick', asks: 'What kind is one item?', ms: 950 },
+const CLUES: { kind: ClueKind; name: string; ms: number }[] = [
+  { kind: 'shake', name: 'Shake', ms: 760 }, { kind: 'sniff', name: 'Sniff', ms: 1000 }, { kind: 'lick', name: 'Lick', ms: 950 },
 ];
-/** The plain truth of a clue, for the sticker and for screen readers. */
-function truth(c: ClueResult): { title: string; text: string; good: boolean } {
-  if (c.kind === 'lick') return { title: 'One tastes like', text: `One item is: ${RARITY[c.rarity!].name}`, good: c.rarity !== 'sock' };
-  if (c.kind === 'shake') return c.yes ? { title: 'It rattles', text: 'Kinda slaps or better, in there', good: true } : { title: 'Just a flump', text: 'Nothing Kinda slaps or better', good: false };
-  return c.yes ? { title: 'Oh. Oh no.', text: 'Oh no or better, in there', good: true } : { title: 'Smells safe', text: 'Nothing Oh no or better', good: false };
-}
+const asks = (box: HeldBox, kind: ClueKind) => (kind === 'lick' ? 'What kind is one item?' : `Worth ${fmt(worth(box, kind))} or more?`);
+/** The rarities a clue looks for, as the shapes used everywhere else. */
+const Signs = ({ kind }: { kind: 'shake' | 'sniff' }) => (
+  <span class="table-signs" aria-hidden="true">{RARITIES.slice(RARITIES.indexOf(FLOOR[kind])).map((r) => <i key={r} class={`r-${r}`}>{RARITY[r].symbol}</i>)}</span>
+);
 /** Only said when a clue has proved it. */
 function notASock(box: HeldBox, thing: string): string | null {
   const proved = box.clues.some((c) => (c.kind === 'lick' ? c.rarity !== 'sock' : c.yes));
@@ -41,14 +39,18 @@ export function TableScreen() {
   const [busyOut, setBusyOut] = useState(false);
   const leaving = useRef(false); const clueing = useRef(false);
   const body = useRef<HTMLSpanElement>(null); const flaps = useRef<HTMLSpanElement>(null); const root = useRef<HTMLDivElement>(null);
+  const [offerSaid, setOfferSaid] = useState(''); const [asked, setAsked] = useState(false);
   const teach = useRef(boxesOpened(s) < 3 ? boxesOpened(s) : 3).current;
 
-  const def = BOXES[box.type]; const thing = s.run === 'gloves' ? 'glove' : 'sock';
-  const kinds = teach === 0 ? [] : teach === 1 ? CLUES.slice(0, 1) : CLUES;
+  const def = BOXES[box.type]; const thing = thingNow(); const read = (c: HeldBox['clues'][number]) => truth(box, c, rarityName);
+  // The pity box has no sock in it, so there is nothing a clue could tell anyone.
+  const kinds = teach === 0 || box.type === 'pity' ? [] : teach === 1 ? CLUES.slice(0, 1) : CLUES;
   const allowed = Math.min(cluesAllowed(s), kinds.length); const left = Math.max(0, allowed - box.clues.length);
   const shownClues = box.clues.filter((c) => c.kind !== fx);
   const firstClue = kinds.length > 0 && !s.seen.includes('clue');
 
+  // He turns up right where a thumb may be, so what he brings ignores the first moment. So does Open it, once it has grown into his button's place.
+  const sellOnce = useArrival(600, coon); const openOnce = useArrival(asked ? 600 : 0, asked);
   const focusOpen = () => root.current?.querySelector<HTMLElement>('.table-open button')?.focus({ preventScroll: true });
   useEffect(() => {
     focusOpen(); move(body.current, [
@@ -62,10 +64,10 @@ export function TableScreen() {
       if (c === 'away') later(() => {
         const met = game.value.seen.includes('raccoon'); if (!met) dispatch({ type: 'seen', key: 'raccoon' });
         audio.sfx('raccoon');
-        if (box.offer === null) { raccoonLine('no-right'); announce('The raccoon makes no offer for this box.'); return; }
+        if (box.offer === null) { raccoonLine('no-right'); setOfferSaid('The raccoon makes no offer for this box.'); return; }
         const f = box.offer / box.paid;
         raccoonLine(!met ? 'greet' : f > 1 ? 'offer-high' : f < 0.75 ? 'offer-low' : 'offer');
-        announce(`The raccoon offers ${fmt(box.offer)} lint. That is ${Math.round(f * 100)}% of what you paid. He has not looked inside.`);
+        setOfferSaid(`The raccoon offers ${fmt(box.offer)} lint. That is ${Math.round(f * 100)}% of what you paid. He has not looked inside.`);
       }, 0);
       return 'here';
     });
@@ -87,11 +89,11 @@ export function TableScreen() {
     if (kind === 'sniff') move(body.current, [{ transform: 'none' }, { transform: 'scale(1.03,.98) translateX(-3%)', offset: 0.35 }, { transform: 'none', offset: 0.5 }, { transform: 'scale(1.05,.97) translateX(-4%)', offset: 0.75 }, { transform: 'none' }], 900, reduced);
     if (kind === 'lick') later(() => move(body.current, [{ transform: 'none' }, { transform: 'translateY(-7%) scale(.95,1.08)', offset: 0.5 }, { transform: 'none' }], 460, reduced), 220);
     later(() => {
-      const res = got.result; const t = truth(res);
+      const res = got.result; const t = read(res);
       clueing.current = false; setFx(null); audio.sfx('stamp', { pitch: t.good ? 1.2 : 0.9 });
       move(body.current, SQUASH, 360, reduced);
       setMood(kind === 'lick' ? 'burp' : t.good ? 'wow' : 'meh'); later(() => setMood(null), 2600);
-      announce(kind === 'lick' ? `${t.text}.` : `${t.title}. ${t.text}.`);
+      announce(kind === 'lick' ? `${t.text}.` : `${t.title.replace(/\.$/, '')}. ${t.text}.`);
       line(kind === 'lick' ? 'lick' : `${kind}-${res.yes ? 'yes' : 'no'}`);
       if (first && box.paid) later(raccoonIn, 1700);
     }, ms);
@@ -112,11 +114,10 @@ export function TableScreen() {
       if (e?.type === 'soldUnopened') { announce(`Sold unopened for ${fmt(e.amount)} lint.`); raccoonLine('bought'); }
     }, reduced ? 60 : 620);
   };
-  const ask = () => { raccoonIn(); focusOpen(); };
+  const ask = () => { setAsked(true); raccoonIn(); focusOpen(); };
   useKeys({
     1: () => clue('shake'), 2: () => clue('sniff'), 3: () => clue('lick'),
-    Enter: (e) => { if (!e.repeat) open(); }, r: () => { if (coon === 'away' && box.paid) raccoonIn(); }, s: sell,
-    p: () => poke(body.current, reduced),
+    Enter: (e) => { if (!e.repeat) open(); },
   });
 
   const dennisTalks = speech?.who === 'dennis'; const coonTalks = speech?.who === 'raccoon';
@@ -128,7 +129,7 @@ export function TableScreen() {
     : firstClue ? (teach === 1 ? 'You can shake him first. It costs nothing.' : 'Pick one clue. They are always true.') : null;
 
   return (
-    <div class={cx('table', `table-${box.type}`, coon !== 'away' && 'has-coon', !left && 'is-spent', !kinds.length && 'no-clues')} ref={root} onKeyDownCapture={oncePerPress}>
+    <div class={cx('table', `table-${box.type}`, coon !== 'away' && 'has-coon', !left && 'is-spent', box.type === 'soggy' && teach === 3 && 'is-small', !kinds.length && 'no-clues')} ref={root} onKeyDownCapture={oncePerPress}>
       <h1 class="table-title">{def.name}{def.count > 1 && <small>{def.count} items</small>}{box.type === 'nice' && <small class="table-always">The glow? It always does that.</small>}</h1>
       <div class="table-scene" data-clip-ok>
         <div class="table-top" aria-hidden="true" />
@@ -146,7 +147,7 @@ export function TableScreen() {
         </div>
         {fx === 'lick' && <span class="table-lick"><BigTongue /></span>}
         {shownClues.map((c) => {
-          const t = truth(c); const [cl, tilt] = slots[c.kind];
+          const t = read(c); const [cl, tilt] = slots[c.kind];
           return <Slap key={c.kind} class={cl} good={t.good} tilt={tilt}><b>{t.title}</b>{c.kind === 'lick' ? <span><RarityMark rarity={c.rarity!} /></span> : <span><i aria-hidden="true">{t.good ? '✓' : '✗'}</i> {t.text}</span>}</Slap>;
         })}
         {flourish && !shownClues.some((c) => c.kind === 'sniff') && <Slap key="not" class="table-slap-r table-slap-late" good tilt={6}><b>{flourish}</b></Slap>}
@@ -156,8 +157,9 @@ export function TableScreen() {
         {coon !== 'away' && (
           <div class={cx('table-coon', coon === 'leaving' && 'is-leaving', box.offer === null && 'is-backing')}>
             <div class="table-offer">
-              {box.offer !== null ? <><strong>{fmt(box.offer)} lint</strong><span>{pct}% of what you paid. He hasn’t looked inside.</span></> : <strong>No offer</strong>}
-              {coonTalks && <em aria-hidden="true">“{speech!.text}”</em>}
+              <p aria-hidden="true">{coonTalks ? speech!.text : box.offer === null ? 'No offer. Not for that one.' : 'I haven’t looked inside. That’s my best number.'}</p>
+              {box.offer !== null && <Button tone="ink" class="table-sell" sound={null} onClick={sellOnce(sell)}>Sell unopened: <span class="table-nowrap">{fmt(box.offer)} lint</span><small>{pct}% of what you paid</small></Button>}
+              <span class="table-offertail"><SpeechTail /></span>
             </div>
             <span class="table-raccoon"><Raccoon mood={box.offer === null ? 'shock' : pct > 100 ? 'smug' : 'cool'} talking={coonTalks && talking} /></span>
           </div>
@@ -167,23 +169,23 @@ export function TableScreen() {
           <div class="table-clues" role="group" aria-label={`Clues. ${left} left`}>
             <p class="table-left">{left ? <><b>{left}</b> {left === 1 ? 'clue' : 'clues'} left. Always true.</> : 'No clues left for this one.'}</p>
             {kinds.map((c, i) => {
-              const used = box.clues.some((x) => x.kind === c.kind); const out = !used && !left;
+              const got = box.clues.find((x) => x.kind === c.kind); const used = !!got; const out = !used && !left;
               return (
                 <button key={c.kind} type="button" class={cx('table-clue', used && 'is-used', out && 'is-out')} aria-disabled={used || out || undefined}
                   aria-keyshortcuts={String(i + 1)} onClick={() => clue(c.kind)}>
-                  <span><b>{c.name}<kbd aria-hidden="true">{i + 1}</kbd></b><small>{used ? 'Done' : c.asks}</small></span>
+                  <span><b>{used && <><span aria-hidden="true">✓ </span><span class="sr">Done: </span></>}{c.name}{!used && c.kind !== 'lick' && <Signs kind={c.kind} />}{!used && <kbd aria-hidden="true">{i + 1}</kbd>}</b>
+                    <small>{!used ? asks(box, c.kind) : fx === c.kind ? '…' : c.kind === 'lick' ? <RarityMark rarity={got.rarity!} /> : read(got).short}</small></span>
                 </button>
               );
             })}
           </div>
         )}
         <div class="table-actions">
-          {box.paid > 0 && (coon === 'away'
-            ? <Button class="table-sell" onClick={ask}>Ask the raccoon</Button>
-            : box.offer !== null && <Button class="table-sell" sound={null} onClick={sell}>Sell unopened: <span class="table-nowrap">{fmt(box.offer)} lint</span></Button>)}
-          <span class="table-open"><Button tone="lime" big sound={null} onClick={open}>Open it</Button></span>
+          {box.paid > 0 && coon === 'away' && <Button class="table-ask" onClick={ask}>Ask the raccoon</Button>}
+          <span class="table-open"><Button tone="lime" big sound={null} onClick={openOnce(open)}>Open it</Button></span>
         </div>
       </div>
+      <p class="sr" role="status">{offerSaid}</p>
     </div>
   );
 }
