@@ -2,7 +2,7 @@
  * The harness. `test` watches every page for console errors, crashes and requests to anywhere but the game.
  * `play(state)` opens the game with a save already in place and presses on past the title.
  */
-import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test as base, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { parseSave, run, type GameState, type RunState } from '../../src/core';
 import { saved } from './seeds';
 
@@ -45,10 +45,13 @@ export const seed = (page: Page, text: string) => page.addInitScript(([key, valu
   sessionStorage.setItem('seeded', '1'); localStorage.setItem(key!, value!);
 }, [KEY, text]);
 
+/** New controls ignore the first moment after they appear, so a double tap never presses what slid under the finger. */
+const ARRIVE = 700;
 /** From the title into the game, by its one main button. */
 export async function enter(page: Page) {
   await page.locator('.btn-lime').first().click();
   await expect(page.locator('main')).not.toHaveAttribute('aria-label', 'Title');
+  await page.waitForTimeout(ARRIVE);
 }
 
 /** The same with the keyboard alone. */
@@ -58,6 +61,7 @@ export async function enterByKey(page: Page) {
     if (await main.getAttribute('aria-label') === 'Title') await page.keyboard.press('Enter');
     await expect(main).not.toHaveAttribute('aria-label', 'Title', { timeout: 250 });
   }).toPass({ timeout: 8_000 });
+  await page.waitForTimeout(ARRIVE);
 }
 
 /** The save as the browser holds it. */
@@ -86,18 +90,29 @@ export const settled = (page: Page) => page.waitForFunction(() => document.getAn
 
 /** The few words the tests lean on, all in one place. */
 export const SAYS = {
-  take: /^take it/i, open: /^open it/i, keep: /^keep( no room)?$/i, sell: /^(sell for|let it go)/i, next: /and take another/i,
-  keepLot: /^keep the lot$/i, sellLot: /^sell the lot$/i, askRaccoon: /raccoon/i, sellUnopened: /^sell unopened/i,
+  take: /^take it/i, open: /^open it/i, keep: /^keep( no room)?$/i, sell: /^(sell for|let it go)/i, next: /and (take (another|the)|see what’s behind|make some room)/i,
+  keepLot: /^mark all to keep$/i, sellLot: /^mark all to sell$/i, look: /^look through them$/i, askRaccoon: /raccoon/i, sellUnopened: /^sell unopened/i,
   deeper: /deeper/i, keepIdea: /^keep it/i,
 };
 export const button = (page: Page, name: keyof typeof SAYS) => page.getByRole('button', { name: SAYS[name] }).first();
+/** New buttons ignore their first moment, so a second tap can't press what has just appeared. Press until it takes, as a person would. */
+export const pressTill = (what: Locator, done: () => Promise<boolean>) => expect(async () => {
+  if (await done()) return;
+  await what.click({ timeout: 1500 }); await expect.poll(done, { timeout: 300, intervals: [50] }).toBe(true);
+}).toPass({ timeout: 8_000, intervals: [200] });
 /** Choose a box on the shelf by its name and take it. */
 export async function takeBox(page: Page, name: RegExp) {
   const box = page.getByRole('group', { name: /boxes on the shelf/i }).getByRole('button', { name });
   await box.scrollIntoViewIfNeeded();
-  if (await box.getAttribute('aria-pressed') !== 'true') await box.click();
+  if (await box.getAttribute('aria-pressed') !== 'true') { await box.click(); await page.waitForTimeout(ARRIVE); }
   await expect(box).toHaveAttribute('aria-pressed', 'true');
-  await button(page, 'take').click();
+  await pressTill(button(page, 'take'), async () => (await now(page)).phase !== 'shelf');
+}
+/** A box with nothing new in it, or a laundry basket, folds the sorting away. This opens it up. */
+export async function spread(page: Page) {
+  await settling(page);
+  const look = button(page, 'look'); if (await look.count()) await look.click();
+  await expect(button(page, 'keepLot')).toBeVisible();
 }
 /** With the loot, buttons ignore the first moment, so that hurrying never sells a pigeon. They are ready when one takes the focus. */
 export async function settling(page: Page) {

@@ -1,7 +1,7 @@
 /** Everything beside the boxes: the machine, the room, the season, the daily, gifts, sharing and the save itself. */
 import { readFileSync } from 'node:fs';
 import { ITEM, UPGRADES } from '../../src/content';
-import { dailyBoxes, exportCode, FANCY_PRICE, rarityOf } from '../../src/core';
+import { dailyBoxes, exportCode, FANCY_PRICE, rarityOf, shelfCap } from '../../src/core';
 import { button, enter, expect, goTo, KEY, now, phase, seed, settled, state, test, watch } from './game';
 import { fresh, many, player, rich, saved } from './seeds';
 
@@ -22,6 +22,19 @@ test('ten socks into the machine, one better thing out, and no refund', async ({
   await page.getByRole('button', { name: /on to the shelf/i }).click();
   await expect(sock).toBeVisible();
 });
+test('a pull it refuses brings the lever back up, and the next ten still go through', async ({ page, play }) => {
+  // Socks live in the drawer and free no space, so with a full shelf there is no room for what comes out. Ten bits of junk make room.
+  const s = rich(); s.upgrades = [...new Set([...s.upgrades, 'sock-drawer', 'funnel'])];
+  const cap = shelfCap(s); s.runs.socks.shelf = [...many(12, 'plain-left'), ...many(cap, 'wet-bread')];
+  await play(s); await goTo(page, 'Machine');
+  await page.getByRole('button', { name: /fill it/i }).click(); await page.getByRole('button', { name: /pull the lever/i }).click();
+  await expect(page.getByText(/no room for what comes out/i)).toBeVisible();
+  await page.waitForTimeout(400); expect((await state(page)).stats.trades).toBe(s.stats.trades);
+  await page.getByRole('button', { name: /^junk drawer/i }).click();
+  await page.getByRole('button', { name: /fill it/i }).click(); await page.getByRole('button', { name: /pull the lever/i }).click();
+  await expect.poll(async () => (await state(page)).stats.trades).toBe(s.stats.trades + 1);
+});
+
 test('the machine takes no favourites', async ({ page, play }) => {
   await play(player({ shelf: many(10, 'plain-left').map((l, i) => (i ? l : { ...l, fav: true })) })); await goTo(page, 'Machine');
   await expect(page.getByRole('button', { name: /^pull/i })).toHaveAttribute('aria-disabled', 'true');
@@ -158,4 +171,34 @@ test('the odds screen prints the table the game uses', async ({ page, play }) =>
   await play(rich()); await goTo(page, 'Odds');
   const text = await page.locator('main').innerText();
   for (const n of ['70.9', '19.9', '11.25', '0.25', '9.6', '3.2', '10,000,000', '9,000']) expect(text).toContain(n);
+});
+
+test('a finished set can be shared as a picture', async ({ page, play }) => {
+  await play(rich()); const done = (await state(page)).setsDone.length; await goTo(page, 'Album');
+  await page.getByRole('tab', { name: /^sets/i }).click();
+  const share = page.getByRole('button', { name: /^share the picture of/i }); await expect(share).toHaveCount(done); expect(done).toBeGreaterThan(0);
+  const got = page.waitForEvent('download'); await share.first().click(); const file = await got;
+  expect(file.suggestedFilename()).toBe('mostly-socks-set.png');
+  const png = readFileSync(await file.path());
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]); expect(png.length).toBeGreaterThan(30_000);
+  await expect(page.locator('.al-share [role=status]').first()).toHaveText('Picture saved with your downloads.');
+  if (process.env.SHOTS) await file.saveAs(`${process.env.SHOTS}/set.png`);
+});
+
+test('an empty shelf opens the album on what has been found', async ({ page, play }) => {
+  await play(player()); await goTo(page, 'Album');
+  await expect(page.getByRole('tab', { name: /^collection/i })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a save brought in while nothing can be stored does not claim to be stored', async ({ page, play }) => {
+  await page.addInitScript(() => {
+    const put = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.includes('backup')) throw new DOMException('full', 'QuotaExceededError'); put.call(this, k, v); };
+  });
+  await play('broken'); await goTo(page, 'Settings');
+  await page.locator('#set-in').fill(exportCode(player({ lint: 4321 }))); await page.getByRole('button', { name: /check this code/i }).click();
+  await page.getByRole('button', { name: /^replace it/i }).click();
+  await expect(page.locator('.set-said')).toContainText('Loaded, but not saved yet');
+  expect(await page.evaluate(() => localStorage.getItem('mostlysocks.save'))).toBe('broken');
+  await page.getByRole('button', { name: 'Start saving here' }).click(); await page.getByRole('button', { name: /^let it go/i }).click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('mostlysocks.save'))).toContain('4321');
 });

@@ -12,14 +12,21 @@
 .rm-panel{position:absolute;background:var(--cream);color:var(--ink);display:flex;flex-direction:column}
 .rm-body{overflow:auto;overscroll-behavior:contain;padding:0 16px 20px;flex:1}
 .rm-list{display:grid;gap:10px}
-.rm-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;background:#f3e0bb;border-radius:14px;padding:12px}
+.rm-item{display:grid;grid-template-columns:minmax(0,1fr) 7.4rem;gap:6px 12px;align-items:center;background:#f3e0bb;border-radius:14px;padding:12px}
 .rm-item.rm-can{background:#fff}
 .rm-item h3{font-size:1.08rem}.rm-effect{font-weight:800;font-size:.95rem}.rm-blurb{font-size:.92rem;color:#5a3517}
-.rm-item .btn{min-width:104px}.rm-item .btn-face{padding:8px 12px;font-size:1.08rem;gap:2px 6px;flex-wrap:wrap}
+.rm-item .btn{width:100%}.rm-item .btn-face{padding:8px 12px;font-size:1.08rem;gap:2px 6px;flex-wrap:wrap}
 .rm-item .btn[aria-disabled=true] .btn-face{background:#e2cfa8;color:var(--ink)}.rm-item .btn-why{text-align:center;max-width:110px}
 .rm-sub{margin:18px 0 8px}
 .rm-owned{display:grid;gap:6px}.rm-owned li{display:flex;gap:8px;font-size:.92rem;line-height:1.3}.rm-owned svg{color:#3d7a12;margin-top:2px}.rm-owned b{display:block;font:400 1rem/1.2 var(--display)}
-.rm-all{font-weight:700}
+.rm-all{font-weight:700;margin-top:14px}
+/* presents */
+.rm-note{margin:-4px 0 8px;font-size:.95rem}.rm-given{margin-top:10px}
+.rm-bubble i{display:block;font-size:.8rem;margin-top:4px}
+/* the gloves run */
+.rm-gloves{background:#c3b1ec}
+.rm-hands{background:#e6dbfa;border-radius:14px;padding:12px;margin-bottom:12px}.rm-hands ul{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:8px 0}.rm-hands p{font-size:.95rem}
+.rm-shadow svg{filter:brightness(0);opacity:.28}
 /* phone: the room above, a sheet you can pull up */
 .rm-tall .rm-view{bottom:78px}
 .rm-tall .rm-panel{left:0;right:0;bottom:0;height:min(82%,640px);border-radius:22px 22px 0 0;transform:translateY(calc(100% - 78px));transition:transform .28s cubic-bezier(.3,1.1,.5,1);z-index:3}

@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   favouriteLimit, feedPick, has, itemValue, RARITIES, RARITY, rarityOf, REGRET, run, type GameEvent, type LootItem, type Rarity,
 } from '../../core';
-import { ITEM, UPGRADES } from '../../content';
+import { ITEM, ITEMS_BY_RARITY, UPGRADES } from '../../content';
 import { Dennis, Icon, ItemArt, Raccoon, Rays, SpeechTail } from '../../art';
 import { audio } from '../../audio';
 import { dispatch, game, go, line, raccoonLine, refused, say, toasts } from '../../app/store';
-import { Button, Modal, RarityMark, announce, cx, fmt, useKeys, useLayout, useReducedMotion } from '../kit';
+import { Button, Modal, RarityMark, announce, cx, fmt, rarityName, useKeys, useLayout, useReducedMotion } from '../kit';
 import { stackUp, useCells, type Stack } from './AlbumParts';
 import { MachineRig, type Rig } from './MachineRig';
 import './Machine.css';
@@ -26,13 +26,16 @@ export function MachineScreen() {
   const count = (r: Rarity) => free.reduce((n, l) => n + (rarityOf(l.item) === r ? 1 : 0), 0);
   const [rarity, setRarity] = useState<Rarity>(() => FEEDABLE.find((r) => count(r) >= FEED) ?? 'sock');
   const [fed, setFed] = useState<LootItem[]>([]); const [got, setGot] = useState<Traded | null>(null);
-  const [note, setNote] = useState(''); const [noise, setNoise] = useState('???'); const [rules, setRules] = useState(false);
+  const [note, setNote] = useState(''); const [noise, setNoise] = useState('???'); const [peek, setPeek] = useState<LootItem | null>(null); const [rules, setRules] = useState(false);
   const rig = useRef<Rig>(null); const cells = useCells(); const root = useRef<HTMLDivElement>(null); const lift = useRef<HTMLDivElement>(null);
   const waits = useRef<number[]>([]); const held = useRef<typeof toasts.value>([]); const last = useRef<Traded | null>(null); const fedNow = useRef(fed); fedNow.current = fed;
   const later = (f: () => void, ms: number) => { waits.current.push(window.setTimeout(f, ms)); };
   const hush = () => { waits.current.forEach(clearTimeout); waits.current = []; };
   const letToasts = () => { if (held.current.length) { toasts.value = [...toasts.value, ...held.current].slice(-4); held.current = []; } };
   useEffect(() => { const t = setTimeout(() => raccoonLine('machine'), 900); return () => { clearTimeout(t); hush(); letToasts(); }; }, []);
+
+  // On a small screen a note lies over the last row of things, so it doesn't stay for ever.
+  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 6500); return () => clearTimeout(t); }, [note]);
 
   // While it chews, what came out is already on the shelf. The picker keeps quiet about it.
   const inside = useMemo(() => new Set(fed.map((l) => l.uid)), [fed]);
@@ -42,12 +45,16 @@ export function MachineScreen() {
   frozen.current = stacks;
   const owned = useMemo(() => { const m = new Map<string, number>(); for (const l of shelf) m.set(l.item, (m.get(l.item) ?? 0) + 1); return m; }, [shelf]);
   const have = count(rarity), full = fed.length >= FEED;
+  // Left socks can always be shovelled in. The funnel from the Room does it for every sort.
+  const canFill = rarity === 'sock' || has(s, 'bulkFeed');
+  const dealFor = (l: LootItem[]) => `Worth ${fmt(l.reduce((n, x) => n + itemValue(s, x), 0))} now. Comes out worth ${fmt(itemValue(s, { uid: 0, item: ITEMS_BY_RARITY[next(rarity)][0]!.id, mult: Math.min(...l.map((x) => x.mult)) }))}.`;
+  const deal = full ? dealFor(fed) : fed.length ? `Worth ${fmt(fed.reduce((n, l) => n + itemValue(s, l), 0))} so far.` : '';
   const kept = shelf.filter((l) => (l.fav || l.gift) && rarityOf(l.item) === rarity).length;
 
   // ------------------------------------------------------------------ feeding
-  /** The picture arcs over to the funnel, then sinks behind its lip. */
-  const fly = (from: Element | null, delay = 0) => {
-    const layer = lift.current, svg = from?.querySelector('svg'); if (still || !layer || !svg || !rig.current) { audio.sfx('feed', { delay: delay / 1000 }); return; }
+  /** The picture arcs over to the funnel and lands behind its lip. */
+  const fly = (item: LootItem, from: Element | null, delay = 0) => {
+    const layer = lift.current, svg = from?.querySelector('svg'); if (still || !layer || !svg || !rig.current) { setPeek(item); audio.sfx('feed', { delay: delay / 1000 }); return; }
     const a = svg.getBoundingClientRect(), m = rig.current.mouth(), o = layer.getBoundingClientRect(), size = m.width * 0.62;
     const d = document.createElement('div'); d.className = 'mc-fly'; d.append(svg.cloneNode(true)); d.style.width = d.style.height = `${size}px`;
     const x0 = a.left + a.width / 2 - size / 2 - o.left, y0 = a.top + a.height / 2 - size / 2 - o.top, x1 = m.left + m.width / 2 - size / 2 - o.left, y1 = m.bottom - size * 1.15 - o.top;
@@ -58,51 +65,51 @@ export function MachineScreen() {
       { transform: `translate(${x1}px,${y1}px) scale(1) rotate(${turn}deg)` }], { duration: 380, delay, fill: 'both' });
     later(() => audio.sfx('feed', { pitch: 0.92 + Math.random() * 0.2 }), delay + 120);
     go1.onfinish = () => {
-      const hole = document.querySelector('.mc-mouth'); if (!hole) { d.remove(); return; }
-      hole.append(d); const from = m.height - size * 1.15, at = (m.width - size) / 2; go1.cancel();
-      const go2 = d.animate([{ transform: `translate(${at}px,${from}px) rotate(${turn}deg)` }, { transform: `translate(${at}px,${m.height + 6}px) rotate(${turn * 1.3}deg)` }], { duration: 170, easing: 'ease-in', fill: 'both' });
-      go2.onfinish = () => { d.remove(); rig.current?.swallow(); };
+      // It pushes the one before it down, and stays poking out until the next one or the lever.
+      d.remove(); rig.current?.swallow(); if (fedNow.current.some((l) => l.uid === item.uid)) setPeek(item);
     };
   };
   const cell = (key: string) => [...(cells.current?.querySelectorAll('[data-stack]') ?? [])].find((c) => (c as HTMLElement).dataset.stack === key) ?? null;
   const feed = (k: Stack) => {
     const f = fedNow.current; const l = [...k.loot].reverse().find((x) => !f.some((y) => y.uid === x.uid)); if (!l || phase !== 'load') return;
     if (f.length >= FEED) { audio.sfx('refuse'); setNote('It’s full. Ten is all it can chew.'); announce('The funnel is full.'); return; }
-    const now = [...f, l]; fedNow.current = now; setFed(now); fly(cell(k.key));
+    const now = [...f, l]; fedNow.current = now; setFed(now); fly(l, cell(k.key));
     const only = owned.get(l.item) === 1; const text = only ? `That was your only ${k.name}. It’s still in the album.` : '';
-    setNote(text); announce(`${k.name} in. ${now.length} of ${FEED}. ${text}`);
+    setNote(text); announce(`${k.name} in. ${now.length} of ${FEED}. ${text}${now.length === FEED ? ` ${dealFor(now)}` : ''}`);
     if (now.length === 1) raccoonLine('feed');
   };
+  useEffect(() => { if (!fed.length) setPeek(null); }, [fed.length]);
   const back = (k: Stack) => {
     const l = [...fed].reverse().find((x) => k.loot.some((y) => y.uid === x.uid)); if (!l) return;
-    setFed(fed.filter((x) => x !== l)); audio.sfx('back'); announce(`${k.name} back out. ${fed.length - 1} of ${FEED}.`); setNote('');
+    const rest = fed.filter((x) => x !== l); fedNow.current = rest; setFed(rest); setPeek(rest.at(-1) ?? null); audio.sfx('back'); announce(`${k.name} back out. ${fed.length - 1} of ${FEED}.`); setNote('');
     // Its own button may be about to vanish.
     requestAnimationFrame(() => { if (document.activeElement === document.body) (cell(k.key) as HTMLElement | null)?.focus(); });
   };
-  const empty = () => { setFed([]); setNote(''); audio.sfx('back'); announce('Funnel emptied. Nothing was lost.'); requestAnimationFrame(() => cells.current?.querySelector<HTMLElement>('[data-cell]')?.focus()); };
+  const empty = () => { fedNow.current = []; setFed([]); setPeek(null); setNote(''); audio.sfx('back'); announce('Funnel emptied. Nothing was lost.'); requestAnimationFrame(() => cells.current?.querySelector<HTMLElement>('[data-cell]')?.focus()); };
   const fill = () => {
     const uids = feedPick(s, rarity); if (!uids.length) { audio.sfx('refuse'); return; }
     const ten = uids.map((u) => shelf.find((l) => l.uid === u)!); setFed(ten);
-    ten.forEach((l, i) => { const k = stacks.find((x) => x.loot.includes(l)); if (k && !inside.has(l.uid)) fly(cell(k.key), i * 65); });
+    fedNow.current = ten; if (inside.has(ten.at(-1)!.uid)) setPeek(ten.at(-1)!);
+    ten.forEach((l, i) => { const k = stacks.find((x) => x.loot.includes(l)); if (k && !inside.has(l.uid)) fly(l, cell(k.key), i * 65); });
     const lone = new Set(ten.filter((l) => owned.get(l.item) === ten.filter((x) => x.item === l.item).length).map((l) => l.item));
     const text = lone.size ? `It took the ten worth least. That includes ${lone.size === 1 ? `your last ${ITEM[[...lone][0]!]?.name}` : `the last of ${lone.size} things you own`}.` : 'It took the ten worth least.';
-    setNote(text); announce(`${text} Ready for the lever.`); raccoonLine('feed');
+    setNote(text); announce(`${text} ${dealFor(ten)} Ready for the lever.`); raccoonLine('feed');
     setTimeout(() => document.getElementById('mc-pull')?.focus(), 30);
   };
   const choose = (r: Rarity) => { if (r === rarity) return; audio.sfx('tap'); setRarity(r); setFed([]); setNote(fed.length ? 'One sort at a time, so the funnel was emptied. Nothing was lost.' : ''); };
 
   // ------------------------------------------------------------------ the lever
-  const pulled = () => {
+  const pulled = (): boolean => {
     // Settled and saved now. Everything after this line is noise.
     const before = toasts.value; const events = dispatch({ type: 'trade', uids: fedNow.current.map((l) => l.uid) });
     held.current = toasts.value.filter((t) => !before.includes(t)); toasts.value = before;
     const t = events.find((e): e is Traded => e.type === 'traded');
     if (!t) {
       const why = refused(events)?.reason; audio.sfx('refuse');
-      setNote(why === 'shelf-full' ? 'There’s no room for what comes out. Sell a thing or two first.' : 'It coughed them back up. Try another ten.'); setFed([]); return;
+      setNote(why === 'shelf-full' ? 'There’s no room for what comes out. Sell a thing or two first.' : 'It coughed them back up. Try another ten.'); setFed([]); return false;
     }
     last.current = t; setNote(''); setPhase('run'); hush();
-    if (still || s.settings.quickReveals) { later(finish, still ? 500 : 150); return; }
+    if (still || s.settings.quickReveals) { later(finish, still ? 500 : 150); return true; }
     audio.sfx('machineRun', { delay: 0.25 });
     const shake = root.current?.querySelector('.mc-rig');
     shake?.animate([{ transform: 'none' }, { transform: 'translateY(10px) scale(1.04,.94)' }, { transform: 'translateY(-14px) rotate(-2deg)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
@@ -113,7 +120,7 @@ export function MachineScreen() {
       shake?.animate([{ transform: 'none' }, { transform: `translate(${-p / 2}px,${-p}px) rotate(${-1.5 - i}deg)` }, { transform: `translate(${p / 2}px,3px) scale(1.05,.93) rotate(${1 + i}deg)` }, { transform: `translateY(${-p / 3}px)` }, { transform: 'none' }], { duration: 260 });
     }, ms));
     later(() => { setNoise(t.got.length > 1 ? 'TWO!' : 'DONE'); audio.sfx('machineDing'); }, 2050);
-    later(finish, 2350);
+    later(finish, 2350); return true;
   };
   function finish() {
     const t = last.current; if (!t) return; hush(); setNoise('???'); setGot(t); setPhase('result'); audio.fanfare(t.rarity);
@@ -141,16 +148,16 @@ export function MachineScreen() {
           aria-label={`Feed in ${k.name}${k.laminated ? ', laminated' : ''}. ${only ? 'Your only one' : `${left} left`}. ${fmt(k.value)} lint${k.mult > 1 ? `, times ${k.mult}` : ''}.${n ? ` ${n} fed in.` : ''}`}>
           {art.get(k.key)}
           <span class="mc-name">{k.name}</span>
-          {!left ? null : only ? <span class="mc-only">Only one</span> : <span class="mc-left">×{fmt(left)}</span>}
-          <span class={cx('mc-foot', `r-${k.rarity}`)}><span aria-hidden="true">{RARITY[k.rarity].symbol}</span>{fmt(k.value)}{k.mult > 1 && <small>×{k.mult}</small>}</span>
+          {left > 1 && <span class="mc-left">{fmt(left)} left</span>}
+          {only && left > 0 && <span class="mc-only">Only one</span>}
+          <span class={cx('mc-foot', `r-${k.rarity}`)}>{n > 0 && <b class="mc-in">✓{n > 1 && n}</b>}<span aria-hidden="true">{RARITY[k.rarity].symbol}</span>{fmt(k.value)}{k.mult > 1 && <small>×{k.mult}</small>}</span>
         </button>
-        {n > 0 && <button type="button" class="mc-back" onClick={() => back(k)} aria-label={`Take one ${k.name} back out`}>{n} in <Icon name="close" size={13} /></button>}
+        {n > 0 && <button type="button" class="mc-back" onClick={() => back(k)} aria-label={`Take one ${k.name} back out. ${n} in`}><span aria-hidden="true" /></button>}
       </li>
     );
   }), [stacks, inside, owned, phase, desktop]);
   const talk = say.value?.who === 'raccoon' && phase !== 'result' ? say.value.text : 'No refunds.';
   useEffect(() => { if (say.value?.who !== 'raccoon') return; const id = say.value.id; const t = setTimeout(() => { if (say.value?.id === id) say.value = null; }, 2500 + say.value.text.length * 60); return () => clearTimeout(t); }, [say.value?.id]);
-  const lowest = fed.length ? Math.min(...fed.map((l) => l.mult)) : 0;
   return (
     <div class={cx('mc', `mc-${phase}`)} ref={root} onPointerDown={() => { if (phase === 'run') finish(); }}>
       <Alley />
@@ -158,19 +165,20 @@ export function MachineScreen() {
       <section class="mc-pick" aria-label="Your things">
         <div class="mc-chips" role="group" aria-label="What to feed it">
           {FEEDABLE.map((r, i) => <button type="button" key={r} class={cx('mc-chip', `r-${r}`)} aria-pressed={rarity === r} disabled={phase !== 'load'} onClick={() => choose(r)}>
-            <span class="mc-sym" aria-hidden="true">{RARITY[r].symbol}</span><span class="mc-chipname">{RARITY[r].name}</span><i>{fmt(sums.current[i]!)}</i></button>)}
+            <span class="mc-sym" aria-hidden="true">{RARITY[r].symbol}</span><span class="mc-chipname">{rarityName(r)}</span><i>{fmt(sums.current[i]!)}</i></button>)}
+          <button type="button" class="mc-chip mc-help" aria-label="The rules" onClick={() => { audio.sfx('tap'); setRules(true); }}>?</button>
         </div>
         <p class="mc-deal">Ten <RarityMark rarity={rarity} /> <Icon name="arrow" size={18} /><span class="sr"> become </span> one <RarityMark rarity={next(rarity)} /></p>
         <div class="mc-shelf" inert={phase !== 'load'}>
           {stacks.length > 0 && <ul class="mc-grid" ref={cells as never}>{grid}</ul>}
           {phase === 'load' && have < FEED && (
-            <div class="mc-few"><p>{have ? `You have ${have} of these. It wants ten.` : `Nothing here from “${RARITY[rarity].name}”.`} {FEEDABLE.some((r) => count(r) >= FEED) ? 'Another sort has enough.' : 'Keep more from your boxes and come back.'}</p><Button onClick={() => go('play')}>Get more</Button></div>
+            <div class="mc-few"><p>{have ? `You have ${have} of these. It wants ten.` : `Nothing here from “${rarityName(rarity)}”.`} {FEEDABLE.some((r) => count(r) >= FEED) ? 'Another sort has enough.' : 'Keep more from your boxes and come back.'}</p><Button onClick={() => go('play')}>Get more</Button></div>
           )}
           {kept > 0 && phase === 'load' && <p class="mc-kept">{kept === 1 ? 'One favourite or gift is' : `${kept} favourites and gifts are`} staying well out of it.</p>}
         </div>
       </section>
       <section class="mc-stage" aria-label="The machine">
-        <MachineRig rig={rig} ready={full && phase === 'load'} busy={phase === 'run'} done={noise === 'DONE' || noise === 'TWO!'} label={phase === 'run' ? noise : '???'} big={has(s, 'bulkFeed')} still={still} onPull={pulled}
+        <MachineRig rig={rig} peek={peek && <span class={cx('mc-peek', phase === 'run' && 'is-down')} key={peek.uid}><ItemArt id={peek.item} laminated={peek.laminated} /></span>} ready={full && phase === 'load'} busy={phase === 'run'} done={noise === 'DONE' || noise === 'TWO!'} label={phase === 'run' ? noise : '???'} big={has(s, 'bulkFeed')} still={still} onPull={pulled}
           onStuck={() => { audio.sfx('refuse'); setNote(`It won’t budge. ${FEED - fed.length} more to go.`); }} />
         <div class="mc-guard">
           <div class="mc-bubble">{talk}<span class="mc-tail"><SpeechTail /></span></div>
@@ -179,11 +187,11 @@ export function MachineScreen() {
       </section>
       <section class="mc-bar" aria-label="Controls">
         <div class="mc-count"><div class="mc-pips" aria-hidden="true">{Array.from({ length: FEED }, (_, i) => <i key={i} class={cx(i < fed.length && `mc-on r-${rarity}`)} />)}</div>
-          <p><b>{fed.length} of {FEED} fed in</b>{lowest > 1 && <small> Comes out ×{lowest}</small>}</p></div>
-        <p class={cx('mc-note', !note && phase !== 'run' && 'mc-quiet')} role="status">{phase === 'run' ? 'Tap anywhere to hurry it up.' : note}</p>
+          <p><b>{fed.length} of {FEED} fed in</b></p>{deal && <p class="mc-worthline">{deal}</p>}</div>
+        <p class={cx('mc-note', !note && phase !== 'run' && 'mc-quiet')} role="status">{phase === 'run' ? <><span aria-hidden="true">Tap anywhere to hurry it up.</span><span class="sr">Working. Enter hurries it up.</span></> : note}</p>
         <div class="mc-acts">
           {fed.length > 0 && phase === 'load' ? <Button class="mc-side" sound={null} onClick={empty}>Empty it</Button>
-            : has(s, 'bulkFeed') ? <Button class="mc-side" sound={null} why={have < FEED ? 'Needs ten' : undefined} onClick={fill}>Fill it for me</Button>
+            : canFill ? <Button class="mc-side" sound={null} why={have < FEED ? 'Needs ten' : undefined} onClick={fill}>Fill it for me</Button>
             : <Button class="mc-side" onClick={() => setRules(true)}>The rules</Button>}
           <Button id="mc-pull" tone="lime" big sound={null} why={full || phase !== 'load' ? undefined : fed.length ? `${FEED - fed.length} more` : 'Feed it ten first'} onClick={() => { if (phase === 'run') finish(); else rig.current?.pull(); }}>{phase === 'run' ? 'Hurry up' : 'Pull the lever'}</Button>
         </div>
@@ -196,10 +204,11 @@ export function MachineScreen() {
           <ul class="mc-rules">
             <li>Ten of one rarity become <b>one</b> of the next.</li><li>{chance} of the time, <b>two</b> come out.</li>
             <li>What comes out keeps the <b>lowest</b> box bonus you fed in. One ×1 in the funnel makes it ×1.</li>
+            <li>Unless it’s “{RARITY.ohno.name}” going in, what comes out is usually worth less lint. It is called the Regret Machine.</li>
             <li>No refunds. You can empty the funnel until the lever goes down.</li>
             <li>Favourites and gifts can’t go in.</li><li>“{RARITY.mum.name}” can’t go in. There is nothing above it.</li>
             <li>The result is decided and saved the moment the lever drops. The shaking is for show.</li>
-            {!has(s, 'bulkFeed') && <li>The {funnelName}, from the Room, adds “Fill it for me”.</li>}
+            {!has(s, 'bulkFeed') && <li>The {funnelName}, from the Room, does “Fill it for me” for every sort. {rarityName('sock')}s get it for free.</li>}
           </ul>
           <p style={{ marginTop: '14px' }}><Button tone="ink" onClick={() => setRules(false)}>Right</Button></p>
         </Modal>

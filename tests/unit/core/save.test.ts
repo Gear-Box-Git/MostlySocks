@@ -54,6 +54,13 @@ describe('saves', () => {
     expect(parseSave(JSON.stringify({ ...newGame(1, 0), version: SAVE_VERSION + 1 }))).toMatchObject({ ok: false, reason: expect.stringContaining('newer') });
   });
 
+  it('gives a save from before presents an empty list, and drops made-up ones', () => {
+    const { keepsakes: _, ...old } = game(1);
+    expect(parseSave(JSON.stringify(old))).toMatchObject({ ok: true, state: { keepsakes: [] } });
+    expect(parseSave(JSON.stringify({ ...old, keepsakes: ['night-light', 'yacht', 'night-light'] }))).toMatchObject({ ok: true, state: { keepsakes: ['night-light'] } });
+    expect(parseSave(JSON.stringify({ ...old, keepsakes: 'lots' })).ok).toBe(false);
+  });
+
   it('repairs only harmless things', () => {
     const s = JSON.parse(serialise(game(1, { shelf: [loot('wet-bread')] })));
     s.settings = { music: 99, motion: 'sideways', muted: 'yes', extra: 1 };
@@ -67,6 +74,22 @@ describe('saves', () => {
     expect(r.state.album['wet-bread']).toBe(1);
     expect(r.state.stats.pokes).toBe(0);
     expect('junk' in r.state).toBe(false);
+  });
+
+  it('takes extreme but legal saves, and what they turn into still opens', () => {
+    const s = JSON.parse(serialise(game(1, { shelf: [loot('wet-bread')] })));
+    s.runs.socks.lint = 2 ** 53 - 1; s.stats.lintEarned = 2 ** 53 - 1; s.stats.found.sock = 2 ** 53 - 1; s.runs.socks.shelf[0].uid = 2 ** 53 - 2;
+    s.daily = { date: '9999-12-31', picked: [1], done: false };
+    const r = parseSave(JSON.stringify(s)); if (!r.ok) throw new Error(r.reason);
+    expect(r.state.daily).toBeNull(); expect(r.state.runs.socks.lint).toBe(1e14); expect(r.state.nextUid).toBe(2);
+    let x = r.state;
+    for (let i = 0; i < 5; i++) x = load(step(x, { type: 'take', box: 'soggy' }, { type: 'open' }, { type: 'settle', sell: [] }));
+    expect(run(x).shelf.length).toBeGreaterThan(1);
+  });
+  it('forgets a daily from the far future, but not one from another time zone', () => {
+    const at = (date: string) => parseSave(serialise({ ...game(1), daily: { date, picked: [2], done: false } }), Date.UTC(2026, 2, 1));
+    expect(at('2026-03-02')).toMatchObject({ ok: true, state: { daily: { date: '2026-03-02' } } });
+    expect(at('2026-03-09')).toMatchObject({ ok: true, state: { daily: null } });
   });
 
   it('refuses nonsense, politely', () => {

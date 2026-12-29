@@ -1,11 +1,13 @@
 /** The raccoon: night shift, strict policies, no authority. He never knows what is in a box. */
+import { curl } from './curl';
+
 export type RaccoonTrigger =
   | 'greet' | 'idle' | 'offer' | 'offer-low' | 'offer-high' | 'bought' | 'refused'
   | 'no-soggy' | 'no-pity' | 'no-right'
   | 'machine' | 'feed' | 'pull' | 'two' | 'top';
 export interface RaccoonLine { on: RaccoonTrigger; text: string }
 
-const say = (on: RaccoonTrigger, texts: string[]): RaccoonLine[] => texts.map((text) => ({ on, text: text.replace(/'/g, '’') }));
+const say = (on: RaccoonTrigger, texts: string[]): RaccoonLine[] => texts.map((text) => ({ on, text: curl(text) }));
 
 export const RACCOON_LINES: RaccoonLine[] = [
   ...say('greet', [

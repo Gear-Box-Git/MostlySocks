@@ -9,7 +9,8 @@ import { CREDITS, GLOVES, ITEMS, ITEMS_BY_RARITY, LINES } from '../../content';
 import { ConfettiPiece, Dennis, Glove, ItemArt, Raccoon, Rays, Sock, Tongue, type DennisSkin } from '../../art';
 import { audio } from '../../audio';
 import { dispatch, game, hush, line, say, speak } from '../../app/store';
-import { Bubble, Button, Tag, announce, cx, fmt, useKeys, useLayout, useReducedMotion } from '../kit';
+import { Bubble, Button, Tag, announce, cx, fmt, useArrival, useKeys, useLayout, useReducedMotion } from '../kit';
+import { oncePerPress } from './ShelfTalk';
 import { SHARE_SAID, shareImage } from '../share';
 import './Ending.css';
 
@@ -28,8 +29,10 @@ export function EndingScreen() {
     if (next === 'pair' || next === 'ask') dispatch({ type: 'seen', key: mark(which, next) });
     hush(); setAct(next);
   };
+  // Every new scene takes the focus with it: its heading first, and its button once there is one to press.
+  useEffect(() => { root.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true }); }, [act === 'pair' || act === 'credits' || act === 'ask' ? act : 'reel']);
   return (
-    <div class={cx('end', `end-${useLayout()}`)} ref={root}>
+    <div class={cx('end', `end-${useLayout()}`)} ref={root} onKeyDownCapture={oncePerPress}>
       {act === 'pair' ? <Pair which={which} next={() => to('credits')} />
         : act === 'credits' ? <Roll which={which} next={() => to('ask')} />
           : act === 'ask' ? <Ask which={which} again={() => to('credits')} />
@@ -136,14 +139,17 @@ function Tongues({ which, act, to }: { which: RunId; act: 'reel' | 'still' | 'tu
     return () => clearTimeout(t);
   }, [act, step]);
 
-  const talking = act === 'talk';
+  const talking = act === 'talk'; const once = useArrival(step ? 450 : 1100, `${talking} ${step}`);
+  // "I had my flaps shut this time." So they are, for as long as it takes to say.
+  const flapsLine = talking && /flaps shut/i.test(words[step]!.says); const [peek, setPeek] = useState(false);
+  useEffect(() => { if (!flapsLine) return; const t = setTimeout(() => setPeek(true), 3400); return () => clearTimeout(t); }, [flapsLine]);
   const flipped = act === 'talk' || (still && turned);
   return (
     <div class={cx('end-reel', `end-is-${act}`)}>
       <Rays colour="#7a4be0" colour2="#8b5cf0" cy={34} />
       <div class="end-hush" />
-      <h1 class="sr">{talking ? `It’s a right ${thing}` : 'The last one in the box'}</h1>
-      <div class="end-dennis"><Dennis mood={talking || turned ? 'tender' : act === 'reel' ? 'burp' : 'meh'} tongue={act === 'reel'} open={turned} look={0} /></div>
+      <h1 class="sr" tabIndex={-1}>{talking ? `It’s a right ${thing}` : 'The last one in the box'}</h1>
+      <div class="end-dennis"><Dennis mood={talking || turned ? 'tender' : act === 'reel' ? 'burp' : 'meh'} tongue={act === 'reel'} open={turned && (!flapsLine || peek)} look={0} stickers={game.value.stickers} /></div>
       <div class="end-tongue">
         <Tongue />
         <div class="end-strip" ref={strip} aria-hidden="true">
@@ -163,7 +169,7 @@ function Tongues({ which, act, to }: { which: RunId; act: 'reel' | 'still' | 'tu
         {talking && (
           <div class="end-talk">
             <Bubble key={step} side="up">{words[step]!.says}</Bubble>
-            <Button big tone={step === words.length - 1 ? 'lime' : 'cream'} class="end-reply" key={`r${step}`} onClick={() => (step < words.length - 1 ? setStep(step + 1) : to('pair'))}>{words[step]!.reply}</Button>
+            <Button big tone={step === words.length - 1 ? 'lime' : 'cream'} class="end-reply" key={`r${step}`} onClick={once(() => (step < words.length - 1 ? setStep(step + 1) : to('pair')))}>{words[step]!.reply}</Button>
           </div>
         )}
       </div>
@@ -177,28 +183,30 @@ function Pair({ which, next }: { which: RunId; next: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState(''); const layout = useLayout();
   const boxes = boxesOpened(game.value); const gloves = which === 'gloves';
+  /** Boxes are counted over both runs, so the gloves go by what is only theirs. */
+  const tally = gloves ? `${fmt(run(game.value).socksFound)} left gloves first` : `${fmt(boxes)} boxes opened`;
   useEffect(() => {
     audio.music('ending'); audio.fanfare('mum');
-    announce(`A matching pair${gloves ? ' of gloves' : ''}. You did it. Was it worth it? ${fmt(boxes)} boxes opened.`);
-    const t = setTimeout(() => ref.current?.querySelector<HTMLElement>('.btn-lime')?.focus({ preventScroll: true }), 1200);
+    announce(`A matching pair${gloves ? ' of gloves' : ''}. You did it. Was it worth it? ${tally}.`);
+    const t = setTimeout(() => ref.current?.querySelector<HTMLElement>('.btn-lime')?.focus({ preventScroll: true }), 2300);
     return () => clearTimeout(t);
   }, []);
   return (
     <div class="end-pair" ref={ref}>
       <Rays colour="#ff4f9a" colour2="#ff79b1" spin cy={46} />
       <div class="end-rain" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <span key={i} style={{ left: `${(i * 39) % 100}%`, animationDelay: `${0.8 + ((i * 0.23) % 3)}s` }}><ConfettiPiece i={i} gloves={gloves} size={30} /></span>)}</div>
-      <h1>A MATCHING {layout === 'phone' && <br />}PAIR{gloves && <small> OF GLOVES</small>}</h1>
+      <h1 tabIndex={-1}>A MATCHING {layout === 'phone' && <br />}PAIR{gloves && <small> OF GLOVES</small>}</h1>
       <div class="end-stagey">
         <div class="end-disc" role="img" aria-label={gloves ? 'Two blue gloves with cream stripes, a right and a left, side by side' : 'Two blue socks with cream stripes, a right and a left, side by side'}>
           <div class="end-half end-half-r"><Half which={which} right /></div>
           <div class="end-half end-half-l"><Half which={which} /></div>
         </div>
-        <div class="end-mate"><Dennis mood="happy" open look={-0.8} /></div>
+        <div class="end-mate"><Dennis mood="happy" open look={-0.8} stickers={game.value.stickers} /></div>
         {gloves && <div class="end-coon"><Raccoon mood="smug" /></div>}
       </div>
       <div class="end-words">
         <p class="end-worth">You did it. Was it worth it?</p>
-        <Tag tilt={0} colour="var(--ink)" ink="var(--cream)">{fmt(boxes)} boxes opened</Tag>
+        <Tag tilt={0} colour="var(--ink)" ink="var(--cream)">{tally}</Tag>
         <div class="end-row">
           <Button big tone="lime" onClick={next}>Roll the credits</Button>
           <Button onClick={async () => { setSaid('Drawing it…'); setSaid(SHARE_SAID[await shareImage({ kind: 'pair', run: which, boxes })]); }}>Share the picture</Button>
@@ -221,6 +229,15 @@ function tally(s: GameState, which: RunId): string[][] {
     [h || m ? `You were here for ${h ? `${n(h, 'hour', 'hours')} and ` : ''}${n(m, 'minute', 'minutes')}.` : 'You were here for no time at all.', 'He noticed.'],
   ];
 }
+/** The second time round it is one short page, and every number on it belongs to the gloves. */
+function gloveCredits(s: GameState): { title: string; lines: string[] }[] {
+  const n = run(s).socksFound;
+  return [
+    { title: 'Mostly Gloves', lines: ['The same people, with colder hands.'] },
+    { title: 'Starring', lines: ['Dennis, who had done this before', 'A raccoon, wearing one of ours'] },
+    { title: 'By hand', lines: [`${fmt(n)} left gloves came out.`, `That’s ${fmt(n * 5)} fingers, if you count the thumbs. Mittens disagree.`, 'None of them could clap. Now two of them can.'] },
+  ];
+}
 const CAST: DennisSkin[] = ['soggy', 'nice', 'gamer', 'corporate', 'idea', 'pity', 'tiny'];
 /** Pixels a second. Slow enough to see who everyone is, quick enough that they all get past. */
 const WALK = 200;
@@ -230,7 +247,7 @@ function Parade({ paused }: { paused: boolean }) {
   const all = useMemo<ComponentChildren[]>(() => {
     const album = game.value.album;
     const things = [...ITEMS, ...(game.value.run === 'gloves' ? GLOVES : [])].map((d) => <span class={cx('end-thing', !album[d.id] && 'end-shadow')}><ItemArt id={d.id} /></span>);
-    const cast = [...CAST.map((k) => <span class="end-box"><Dennis skin={k} mood="happy" open /></span>), <span class="end-box"><Raccoon mood="smug" /></span>];
+    const cast = [...CAST.map((k) => <span class="end-box"><Dennis skin={k} mood="happy" open stickers={k === 'soggy' ? game.value.stickers : undefined} /></span>), <span class="end-box"><Raccoon mood="smug" /></span>];
     // 47 shares no factor with either length, so this visits everything once, well mixed.
     return things.map((_, i) => things[(i * 47) % things.length]!).flatMap((x, i) => (i % 16 === 3 && cast[(i - 3) / 16] ? [cast[(i - 3) / 16], x] : [x]));
   }, []);
@@ -246,31 +263,33 @@ function Parade({ paused }: { paused: boolean }) {
 function Roll({ which, next }: { which: RunId; next: () => void }) {
   const still = useReducedMotion(); const view = useRef<HTMLDivElement>(null); const page = useRef<HTMLDivElement>(null);
   const anim = useRef<Animation | null>(null); const [paused, setPaused] = useState(false);
-  const facts = useMemo(() => tally(game.value, which), []);
+  const gloves = which === 'gloves'; const facts = useMemo(() => (gloves ? [] : tally(game.value, which)), []);
+  const pages = useMemo(() => (gloves ? gloveCredits(game.value) : CREDITS), []); const last = useRef<HTMLElement>(null);
   useEffect(() => {
     audio.music('credits');
     announce('Credits.');
-    page.current?.parentElement?.parentElement?.querySelector<HTMLElement>('.end-first')?.focus({ preventScroll: true });
     if (still) return;
-    const v = view.current!.clientHeight, all = page.current!.scrollHeight;
-    const a = page.current!.animate([{ transform: `translateY(${v * 0.86}px)` }, { transform: `translateY(${-all}px)` }], { duration: ((all + v) / 62) * 1000, fill: 'both' });
+    // Up it goes, until "The end" is in the middle, and there it stays for a while.
+    const v = view.current!.clientHeight, end = last.current!; const from = v * (gloves ? 0.6 : 0.86), to = v / 2 - end.offsetTop - end.offsetHeight / 2;
+    const up = ((from - to) / 62) * 1000, stay = 3600;
+    const a = page.current!.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${to}px)`, offset: up / (up + stay) }, { transform: `translateY(${to}px)` }], { duration: up + stay, fill: 'both' });
     a.onfinish = next; anim.current = a;
     return () => { a.onfinish = null; a.cancel(); };
   }, [still]);
   const toggle = () => { setPaused(!paused); if (paused) anim.current?.play(); else anim.current?.pause(); };
   return (
     <div class={cx('end-roll', still && 'end-roll-still')}>
-      <h1 class="sr">Credits</h1>
+      <h1 class="sr" tabIndex={-1}>Credits</h1>
       <div class="end-view" ref={view} tabIndex={still ? 0 : undefined}>
         <div class="end-page" ref={page}>
-          {CREDITS.map((c, i) => (
+          {pages.map((c, i) => (
             <>
               <section key={c.title}><h2>{c.title}</h2>{c.lines.map((l) => <p key={l}>{l}</p>)}</section>
               {facts[i - 1] && <section class="end-fact">{facts[i - 1]!.map((l) => <p key={l}>{l}</p>)}</section>}
             </>
           ))}
           {still && <div class="end-everyone" aria-hidden="true">{ITEMS.map((d) => <span key={d.id} class={cx(!game.value.album[d.id] && 'end-shadow')}><ItemArt id={d.id} /></span>)}</div>}
-          <section><h2>The end</h2><p>{which === 'gloves' ? 'Of the hands.' : 'Of the socks.'}</p></section>
+          <section ref={last}><h2>The end</h2><p>{which === 'gloves' ? 'Of the hands.' : 'Of the socks.'}</p></section>
         </div>
       </div>
       {!still && <Parade paused={paused} />}
@@ -288,33 +307,36 @@ function Roll({ which, next }: { which: RunId; next: () => void }) {
 
 // ---------------------------------------------------------------- one more thing
 function Ask({ which, again }: { which: RunId; again: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const once = useArrival(900);
   const [talk, setTalk] = useState(true);
   const gloves = which === 'gloves';
   const text = gloves ? 'I looked into hats. They come one at a time. Nobody has ever lost half a hat. I think we’re finished, mate.' : 'Do you own any gloves?';
   useEffect(() => {
     speak(text, gloves ? 'happy' : 'suspicious');
-    ref.current?.querySelector<HTMLElement>('.btn-lime')?.focus({ preventScroll: true });
     const t = setTimeout(() => setTalk(false), 1600); return () => clearTimeout(t);
   }, []);
   const stay = () => { dispatch({ type: 'endingDone' }); line('after-ending'); };
-  const go = () => { dispatch({ type: 'endingDone' }); dispatch({ type: 'startGloves' }); line('gloves'); };
+  const go = () => { dispatch({ type: 'endingDone' }); dispatch({ type: 'startGloves' });
+    // He has just asked, so he doesn't ask again.
+    const hello = LINES.filter((l) => l.on === 'gloves' && !l.after && !/own any gloves/i.test(l.text)); const l = hello[Math.floor(Math.random() * hello.length)];
+    if (l) speak(l.text, l.mood); else line('gloves');
+  };
   return (
-    <div class="end-ask" ref={ref}>
+    <div class="end-ask">
       <Rays colour="#ffdd1f" colour2="#ffc400" cy={56} />
       <div class="end-ground" />
-      <h1 class="sr">One more thing</h1>
+      <h1 class="sr" tabIndex={-1}>One more thing. {text}</h1>
       <Bubble side="down">{gloves ? <>{text}</> : <b>{say.value?.text ?? text}</b>}</Bubble>
-      <div class="end-asker"><Dennis mood={gloves ? 'happy' : 'suspicious'} talking={talk} /></div>
+      <div class="end-asker"><Dennis mood={gloves ? 'happy' : 'suspicious'} talking={talk} stickers={game.value.stickers} /></div>
       <div class="end-choice">
-        {gloves ? <Button big tone="lime" onClick={stay}>Finished</Button> : (
+        {gloves ? <Button big tone="lime" onClick={once(stay)}>Finished</Button> : (
           <>
-            <Button big tone="lime" onClick={go}>Yes</Button>
-            <Button big onClick={stay}>Not today</Button>
+            <Button big tone="lime" onClick={once(go)}>Yes</Button>
+            <Button big onClick={once(stay)}>Not today</Button>
           </>
         )}
         <p>{gloves ? 'You can keep opening boxes. He’ll be here either way.' : 'Yes starts Mostly Gloves: a shorter run with fresh lint and an empty shelf. Your socks stay exactly where they are, and you can swap in Settings.'}</p>
-        <Button tone="ghost" onClick={again}>Watch the credits again</Button>
+        <Button tone="ghost" onClick={once(again)}>Watch the credits again</Button>
       </div>
     </div>
   );

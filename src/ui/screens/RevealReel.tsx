@@ -2,23 +2,17 @@
 import type { RefObject } from 'preact';
 import { memo } from 'preact/compat';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { isRight, itemValue, rarityOf, run, type BoxId, type DennisMood, type ItemId, type LootItem, type Rarity } from '../../core';
-import { ITEM, ITEMS, RIGHT_GLOVE_ITEM, RIGHT_SOCK_ITEM } from '../../content';
+import { boxesOpened, isRight, itemValue, nextGoal, rarityOf, run, usualSell, type BoxId, type DennisMood, type ItemId, type LootItem, type Rarity } from '../../core';
+import { ITEM, RIGHT_GLOVE_ITEM, RIGHT_SOCK_ITEM, SETS } from '../../content';
 import { Burst, Dennis, Glove, Hand, Icon, ItemArt, Rays, Sock } from '../../art';
 import { audio } from '../../audio';
 import { dispatch, game, line, say } from '../../app/store';
-import { Bubble, Button, RarityMark, announce, cx, fmt, useReducedMotion } from '../kit';
+import { Bubble, Button, RarityMark, announce, cx, fmt, rarityName, useReducedMotion } from '../kit';
 import { Big, SkipButton } from './RevealBig';
-import { Clock, RANK, SKIN, another, any, filler, nameOf, poolFor, rank, remark, roomFor, settle, speed, useArrival, useHurry } from './RevealKit';
+import { Clock, RANK, SKIN, ahead, another, any, filler, inSet, nameOf, poolFor, rank, remark, roomFor, settle, speed, useArrival, useHurry } from './RevealKit';
 import { pickVariant, plan, type Cue } from './RevealMotion';
+import { FIRST, headline, nearStamp } from './RevealWords';
 
-const RESULTS: Record<Rarity, string[]> = {
-  sock: ['Left sock. Again.', 'Left sock. Again.', 'A sock. A left one.', 'Left, as usual.', 'Another left sock.', 'Sock. Left. Yes.', 'It’s a left sock.', 'Left, and proud of it.'],
-  junk: ['From the junk drawer.', 'Junk drawer. Classic.', 'Not a sock, at least.', 'Well, it’s a thing.', 'Somebody owned this.'],
-  slaps: ['Kinda slaps.', 'Oh. That’s good.', 'That kinda slaps.', 'Kinda slaps, actually.'],
-  ohno: ['Oh no.'],
-  mum: ['Call your mum.'],
-};
 const FACE: Record<Rarity, DennisMood> = { sock: 'meh', junk: 'suspicious', slaps: 'happy', ohno: 'wow', mum: 'wow' };
 
 /** The right one, seen from the outside, is a left one until the ending says otherwise. */
@@ -57,10 +51,16 @@ export function Single({ loot, from, fresh, theatre, onShown }: { loot: LootItem
     const rare: Rarity = from === 'pity' ? 'mum' : any(['slaps', 'slaps', 'ohno', 'ohno', 'mum'] as const);
     const near = p.near >= 0 && theatre && !reduced;
     if (near) ids[p.near] = any(poolFor(rare)).id;
-    return { p, ids, close: near && RANK[rare] > rank(loot), result: any(RESULTS[rarity]) };
+    // The first box ever has no "again" and no "so close".
+    const first = !right && rarity === 'sock' && game.value.run === 'socks' && boxesOpened(game.value) <= 1;
+    // A near miss is only one if what came out was nothing much, and it wears thin, so most of them go unremarked.
+    const close = near && !first && RANK[rarity] < 2 && RANK[rare] > rank(loot) && Math.random() < 0.37 ? nearStamp() : null;
+    return { p, ids, close, words: first ? FIRST : headline(rarity, fresh.has(loot.uid), game.value.run === 'gloves') };
   });
   const { p } = show;
-  const result = right ? 'One more…' : game.value.run === 'gloves' ? show.result.replace(/sock/g, 'glove').replace('Sock', 'Glove') : show.result;
+  /** Either a remark, with the name on the card below, or the thing's own name up here. */
+  const result = right ? 'One more…' : show.words ?? nameOf(loot.item);
+  const stamp = right ? null : show.close ?? (rarity === 'slaps' ? 'KINDA SLAPS' : null);
 
   /** The card is under the arrow. */
   const land = (quick = false) => {
@@ -92,12 +92,12 @@ export function Single({ loot, from, fresh, theatre, onShown }: { loot: LootItem
   };
   const choose = () => {
     setStage('choose'); onShown();
-    announce(`${result} ${nameOf(loot.item)}. Worth ${fmt(itemValue(game.value, loot))} lint.${fresh.has(loot.uid) ? ' New.' : ''}`);
-    setTimeout(() => { if (root.current) remark([loot], fresh, show.close); }, RANK[rarity] >= 3 ? 250 : 800);
+    announce(`${show.words ?? ''} ${nameOf(loot.item)}, ${rarityName(rarity)}. Worth ${fmt(itemValue(game.value, loot))} lint.${fresh.has(loot.uid) ? ' New.' : ''}`);
+    setTimeout(() => { if (root.current) remark([loot], fresh, !!show.close); }, RANK[rarity] >= 3 ? 250 : 800);
   };
 
   useLayoutEffect(() => {
-    if (!theatre) { if (right) return; audio.fanfare(rarity); announce(`${nameOf(loot.item)}. Worth ${fmt(itemValue(game.value, loot))} lint.`); return () => clock.current?.stop(); }
+    if (!theatre) { if (right) return; audio.fanfare(rarity); announce(`${nameOf(loot.item)}, ${rarityName(rarity)}. Worth ${fmt(itemValue(game.value, loot))} lint.${fresh.has(loot.uid) ? ' New.' : ''}`); return () => clock.current?.stop(); }
     root.current!.focus({ preventScroll: true });
     const c = (clock.current = new Clock(speed())); const el = root.current!; const q = (s: string) => el.querySelector(s);
     if (reduced) {
@@ -168,11 +168,10 @@ export function Single({ loot, from, fresh, theatre, onShown }: { loot: LootItem
       <Rays colour="#7a4be0" colour2="#6a3fd0" cy={38} spin={!reduced} />
       <div class="rv-top">
         {rarity === 'slaps' && !reeling && <div class="rv-burst"><Burst colour="#ffdd1f" spin={!reduced} /></div>}
-        <div class="rv-dennis"><Dennis skin={SKIN[from]} mood={face.mood} look={face.look} tongue={face.out} shadow={false} stickers={from === 'soggy' ? game.value.stickers : undefined} /></div>
+        <div class="rv-dennis"><Dennis skin={SKIN[from]} mood={choosing && bubble?.story ? bubble.mood : face.mood} look={face.look} tongue={face.out} shadow={false} stickers={from === 'soggy' ? game.value.stickers : undefined} /></div>
         <div class="rv-puff" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} />)}</div>
         {text && <span key={text} class="rv-shout">{text}</span>}
-        {bubble && <div key={bubble.id} class="rv-talk"><Bubble side="down">{bubble.text}</Bubble></div>}
-        {!reeling && stage !== 'big' && !right && (show.close || rarity === 'slaps') && <span class={cx('rv-sticker', !show.close && 'is-slaps')}>{show.close ? 'SO CLOSE' : 'KINDA SLAPS'}</span>}
+        {bubble && <div key={bubble.id} class={cx('rv-talk', bubble.story && 'is-story')}><Bubble side="down">{bubble.text}</Bubble></div>}
       </div>
       <div class="rv-hit">
         <div class="rv-lift">
@@ -183,11 +182,12 @@ export function Single({ loot, from, fresh, theatre, onShown }: { loot: LootItem
           </div>
           <div class="rv-frame"><svg class="rv-arrow" viewBox="0 0 60 44" aria-hidden="true"><path d="M6 5H54L30 39Z" fill="#c6f135" stroke="#2a1608" stroke-width="6" stroke-linejoin="round" /></svg></div>
           {rarity === 'slaps' && <div class="rv-slap" aria-hidden="true"><Hand style={{ transform: 'scaleX(-1)' }} /></div>}
+          {stamp && !reeling && stage !== 'big' && <span class={cx('rv-sticker', !show.close && 'is-slaps')}>{stamp}</span>}
         </div>
       </div>
       <div class="rv-below">
-        <h2 class="rv-line" aria-hidden={reeling}>{reeling ? '' : result}</h2>
-        <Choice loot={right ? { ...loot, item: poolFor('sock')[0]!.id } : loot} from={from} fresh={fresh.has(loot.uid)} on={choosing} root={root} />
+        <h2 class={cx('rv-line', show.words === FIRST && 'is-first')} style={{ '--fit': Math.min(1, 21 / result.length) }} aria-hidden={reeling}>{reeling || (RANK[rarity] >= 3 && !choosing && !right) ? '' : result}</h2>
+        <Choice loot={right ? { ...loot, item: poolFor('sock')[0]!.id } : loot} fresh={fresh.has(loot.uid)} named={!show.words} on={choosing} root={root} />
         <div class="rv-foot" aria-hidden={!reeling}>
           <p class="rv-small">The tongue is theatre. The box was packed when you took it.</p>
           {reeling && <SkipButton onSkip={() => land(true)} />}
@@ -198,30 +198,45 @@ export function Single({ loot, from, fresh, theatre, onShown }: { loot: LootItem
   );
 }
 
-function Choice({ loot: first, from, fresh, on, root }: { loot: LootItem; from: BoxId; fresh: boolean; on: boolean; root: RefObject<HTMLElement | null> }) {
+/** One line about what comes next: a set this just moved, what the usual box is short of, or the nearest goal. */
+function Ahead({ item, fresh, note, paper }: { item: ItemId; fresh: boolean; note?: string; /** The sale unwraps a box, which is bigger news than a set. */ paper: boolean }) {
+  const s = game.value;
+  const done = fresh && SETS.find((d) => d.items.includes(item) && s.setsDone.includes(d.id));
+  const goal = nextGoal(s, fresh ? [item] : [])[0]; const moved = fresh && !!goal && inSet(goal, [item]);
+  return <>{done ? `${done.name}, all ${done.items.length} of them` : moved && !paper ? goal.text : note ?? (goal && ahead(goal, [item])) ?? ''}</>;
+}
+
+/** `named` means the headline already says what it is, so the card doesn't say it again. */
+function Choice({ loot: first, fresh, named, on, root }: { loot: LootItem; fresh: boolean; named: boolean; on: boolean; root: RefObject<HTMLElement | null> }) {
   const s = game.value; const loot = run(s).tray.find((l) => l.uid === first.uid && l.item === first.item) ?? first;
   const press = useArrival(root, on);
   const rarity = rarityOf(loot.item); const value = itemValue(s, loot); const def = ITEM[loot.item];
   const room = useMemo(() => roomFor([loot]), [s]);
-  const keep = room && (fresh || loot.fav || RANK[rarity] >= 3);
-  const next = another(from, keep ? [] : [loot], keep ? [loot] : []);
-  const count = s.album[loot.item] ?? 0; const album = Object.keys(s.album).filter((id) => ITEMS.some((i) => i.id === id)).length;
+  // Selling is safe for everything the album remembers, so it is the usual way on. Rare things and favourites are kept.
+  // The exception is a sale that moves them up to a dearer box.
+  const dear = loot.fav || rarity === 'mum'; const sells = run(s).phase === 'loot' && usualSell(s, fresh ? new Set([loot.uid]) : new Set()).length > 0;
+  const keep = dear || !sells; const next = another(new Set(keep ? [] : [loot.uid])); const stuck = dear && !room ? 'No room on the shelf for it' : undefined;
+  const count = s.album[loot.item] ?? 0;
   const sellIt = () => settle([loot.uid]); const keepIt = () => settle([]);
   const fav = () => { const e = dispatch({ type: 'favourite', uid: loot.uid, on: !loot.fav }); const no = e.some((x) => x.type === 'refused'); audio.sfx(no ? 'refuse' : 'favourite'); announce(no ? 'Too many favourites already.' : loot.fav ? 'Not a favourite any more.' : 'Favourite. It can’t be sold.'); };
+  const chips = <p class="rv-chips"><span class="rv-chip"><RarityMark rarity={rarity} /></span><span>{fmt(value)} lint</span>{!fresh && !named && <span>Found {fmt(count)}</span>}</p>;
+  const safe = <p class="rv-safe"><Icon name="album" />{fresh ? `The album has it. ${keep ? 'Yours either way.' : 'Safe to sell.'}` : `You’ve found ${fmt(count)} of these.`}</p>;
   return (
     <div class="rv-choice" inert={!on} aria-hidden={!on}>
       <div class={cx('panel rv-info', `r-${rarity}`)}>
         <div class="rv-info-top">
-          <h3>{def?.name}</h3>{fresh && <span class="rv-new">New</span>}
+          {named ? chips : <h3>{def?.name}</h3>}{fresh && <span class="rv-new">New</span>}
           <button type="button" class={cx('rv-heart', loot.fav && 'is-on')} aria-pressed={!!loot.fav} aria-label="Favourite" onClick={fav}><Icon name="heart" /></button>
         </div>
-        <p class="rv-chips"><span class="rv-chip"><RarityMark rarity={rarity} /></span><span>{fmt(value)} lint</span>{!fresh && <span>Found {fmt(count)}</span>}<span class="rv-album">Album {album} of {ITEMS.length}</span></p>
+        {!named && chips}
         <p class="rv-blurb">{def?.blurb}</p>
+        {(fresh || named) && safe}
+        {!(fresh && !named) && <p class="rv-goal">{on && <Ahead item={loot.item} fresh={fresh} note={next.note} paper={next.box === 'shelf'} />}</p>}
       </div>
       <div class="rv-acts">
-        <Button sound={null} class="rv-keep" onClick={press(keepIt)} why={room ? undefined : 'No room'} data-main={next.why && keep ? '' : undefined}>Keep</Button>
-        <Button sound={null} class="rv-sell" onClick={press(sellIt)} why={loot.fav ? 'Favourite' : undefined} data-main={next.why && !keep ? '' : undefined}>{value ? `Sell for ${fmt(value)} lint` : 'Let it go'}</Button>
-        <Button tone="lime" sound={null} class="rv-next" why={next.why} data-main={next.why ? undefined : ''} onClick={press(() => settle(keep ? [] : [loot.uid], next.box))}>{keep ? 'Keep' : 'Sell'} and take {next.text}</Button>
+        <Button sound={null} class="rv-keep" onClick={press(keepIt)} why={room ? undefined : 'No room'}>Keep</Button>
+        <Button sound={null} class="rv-sell" onClick={press(sellIt)} why={loot.fav ? 'Favourite' : undefined}>{value ? `Sell for ${fmt(value)} lint` : 'Let it go'}</Button>
+        <Button tone="lime" sound={null} class="rv-next" data-main why={stuck} onClick={press(() => settle(keep ? [] : [loot.uid], next.box))}>{keep ? 'Keep' : !value ? 'Let it go' : next.box === 'shelf' ? `Sell for ${fmt(value)}` : 'Sell'} and {next.text}</Button>
       </div>
     </div>
   );

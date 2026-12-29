@@ -25,10 +25,20 @@ test('arrows browse the shelf and Enter takes what is shown', async ({ page }) =
   await page.keyboard.press('ArrowRight'); await expect(on).toHaveAccessibleName(/nice/i);
   await page.keyboard.press('ArrowRight'); await expect(on).toHaveAccessibleName(/gamer/i);
   await page.keyboard.press('ArrowLeft'); await expect(on).toHaveAccessibleName(/nice/i);
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight'); await expect(on).toHaveAccessibleName(/gamer/i);
+  await page.waitForTimeout(300); // the button ignores the first moment on the shelf
   await page.keyboard.press('Enter');
   await phase(page, 'table');
   expect((await now(page)).box!.type).toBe('gamer');
+});
+
+test('plain letters do nothing at the table', async ({ page }) => {
+  await seed(page, saved(step(rich(), { type: 'take', box: 'gamer' }, { type: 'clue', clue: 'shake' }))); await page.goto('./');
+  await enterByKey(page); await expect(page.getByRole('button', { name: /^sell unopened/i })).toBeVisible();
+  await page.waitForTimeout(800);
+  for (const k of ['s', 'r', 'p']) await page.keyboard.press(k);
+  await page.waitForTimeout(900);
+  expect((await now(page)).phase).toBe('table'); expect((await state(page)).stats.pokes).toBe(0);
 });
 
 test('focus is never lost: every step puts it somewhere useful', async ({ page }) => {
@@ -36,13 +46,17 @@ test('focus is never lost: every step puts it somewhere useful', async ({ page }
   await seed(page, saved(s)); await page.goto('./');
   await enterByKey(page);
   await expect.poll(() => focused(page), 'on the shelf').not.toBe('');
-  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(300); await page.keyboard.press('Enter');
   await phase(page, 'table'); await expect.poll(() => focused(page), 'at the table').not.toBe('');
   await page.keyboard.press('Enter'); await phase(page, 'loot');
   await expect.poll(() => focused(page), 'with the loot').not.toBe('');
   await page.waitForTimeout(600);
+  if (await page.locator('.is-folded').count()) {
+    for (let i = 0; i < 40 && !/^look through them$/i.test(await focused(page)); i++) await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+  }
   // Tab reaches the sorting buttons, and they work with Space.
-  for (let i = 0; i < 40 && !/^sell the lot$/i.test(await focused(page)); i++) await page.keyboard.press('Tab');
+  for (let i = 0; i < 40 && !/^mark all to sell$/i.test(await focused(page)); i++) await page.keyboard.press('Tab');
   await page.keyboard.press('Space');
   for (let i = 0; i < 40 && !(await page.locator('.rv-do').evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press('Tab');
   const lint = (await now(page)).lint;
@@ -71,4 +85,18 @@ test('the pop-up opens with focus inside, Escape says no, and No never runs from
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   expect((await state(page)).stats.popupsNo).toBe(1);
+});
+
+test('during a reveal, Space belongs to whatever has the focus, and focus is not pulled away', async ({ page }) => {
+  const s = player({}, { ...QUICK, quickReveals: false, motion: 'full' });
+  await seed(page, saved(step(s, { type: 'take', box: 'soggy' }))); await page.goto('./');
+  await enterByKey(page); await phase(page, 'table');
+  await page.keyboard.press('Enter'); await phase(page, 'loot');
+  await page.waitForTimeout(400);
+  const album = page.getByRole('navigation', { name: 'Places' }).getByRole('button', { name: 'Album' });
+  await album.focus(); await page.keyboard.press('Escape');
+  await expect(page.locator('.rv-next')).toBeVisible(); await page.waitForTimeout(900);
+  await expect(album).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.locator('main')).toHaveAttribute('aria-label', /album/i);
 });

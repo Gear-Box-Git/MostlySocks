@@ -81,8 +81,19 @@ export type UpgradeEffect =
   | { kind: 'cosmetic' };                     // looks nice in the room
 export interface UpgradeDef {
   id: string; name: string; price: number; blurb: string; effect: UpgradeEffect; effectText: string;
+  /** Replaces the blurb once his sock is home. */
+  blurbAfter?: string;
   /** Upgrade that must be owned first. */
   needs?: string;
+}
+
+/** A late present for Dennis. Never touches odds, prices or income. Given one after another, in order. */
+export interface KeepsakeDef {
+  id: string; name: string; price: number; blurb: string;
+  /** What he says when he is given it, one bubble at a time. */
+  moment: { text: string; mood: DennisMood }[];
+  /** Said instead once his sock is home, where `moment` would no longer be true. */
+  later?: { text: string; mood: DennisMood }[];
 }
 
 export interface AchievementDef {
@@ -111,9 +122,10 @@ export type LineTrigger =
   | 'regret-feed' | 'regret-pull' | 'regret-two' | 'idea-found' | 'idea-deeper' | 'idea-kept' | 'idea-sock' | 'idea-bottom'
   | 'set-done' | 'upgrade' | 'season-level' | 'achievement' | 'daily' | 'gift' | 'shop-popup' | 'shop-no' | 'shop-yes'
   | 'lost-sock'      // his own lost sock. Quietly sincere. Ordered by `after`.
+  | 'near-match'     // plain-left turned up: the exact mirror of his lost one
   | 'odds-up'        // the right sock odds doubled
   | 'ending' | 'after-ending' | 'gloves';
-export type DennisMood = 'meh' | 'happy' | 'wow' | 'sulk' | 'burp' | 'suspicious' | 'sleepy' | 'tender';
+export type DennisMood = 'meh' | 'happy' | 'grin' | 'wow' | 'sulk' | 'burp' | 'suspicious' | 'sleepy' | 'tender';
 export interface Line {
   id: string; on: LineTrigger; text: string; mood?: DennisMood;
   /** Left socks found before this line can appear. */
@@ -221,6 +233,7 @@ export interface Settings {
   popups: boolean; // shop pop-ups on or off
   textSize: 'normal' | 'large';
   highContrast: boolean;
+  letterKeys: boolean; // shortcuts on single letters and digits
 }
 
 export interface DailyState { date: string; picked: number[]; done: boolean }
@@ -237,6 +250,8 @@ export interface GameState {
   album: Record<ItemId, number>;
   setsDone: string[];
   upgrades: string[];
+  /** Presents for Dennis, in the order given. */
+  keepsakes: string[];
   achievements: string[];
   season: { damp: number; level: number; fancy: boolean };
   stickers: string[];
@@ -266,6 +281,7 @@ export type Action =
   | { type: 'trade'; uids: number[] }
   | { type: 'ideaDeeper' } | { type: 'ideaKeep' } | { type: 'ideaDone' }
   | { type: 'upgrade'; id: string }
+  | { type: 'keepsake'; id: string }
   | { type: 'buyFancy' }
   | { type: 'popup'; id: string; yes: boolean }
   | { type: 'dailyOpen'; date: string; index: number }
@@ -298,6 +314,7 @@ export type GameEvent =
   | { type: 'achievement'; id: string }
   | { type: 'seasonLevel'; level: number }
   | { type: 'upgraded'; id: string }
+  | { type: 'keepsake'; id: string }
   | { type: 'daily'; index: number; items: LootItem[]; done: boolean }
   | { type: 'gifted'; item: LootItem }
   | { type: 'popupResult'; id: string; yes: boolean }

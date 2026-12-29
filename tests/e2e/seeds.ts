@@ -20,7 +20,7 @@ export function player(patch: Partial<RunState> = {}, settings: Partial<Settings
   s.popupAt = 30;
   s.nextUid = 1000;
   Object.assign(s.runs.socks, { lint: 1000, socksFound: 21, pity: 30 }, patch);
-  s.seen = ['clue', 'raccoon', 'machine', 'box-nice', 'box-gamer'];
+  s.seen = ['clue', 'raccoon', 'machine', 'open-machine', 'been-machine', 'box-nice', 'box-gamer'];
   return reduce(s, { type: 'tick', ms: 1 }).state; // collects achievements now, so none pops up halfway through a test
 }
 export function step(s: GameState, ...actions: Action[]): GameState {
@@ -36,7 +36,7 @@ export function hunt(make: (seed: number) => GameState, ok: (s: GameState) => bo
   for (let seed = 1; seed <= tries; seed++) { const s = make(seed); if (ok(s)) return s; }
   throw new Error('no seed fits');
 }
-let uid = 1;
+let uid = 1_000_001; // far above anything a seed box is given
 export const loot = (item: string, mult = 1, extra: Partial<LootItem> = {}): LootItem => ({ uid: uid++, item, mult, ...extra });
 export const many = (n: number, item: string, mult = 1): LootItem[] => Array.from({ length: n }, () => loot(item, mult));
 /** One of each of the first `n` items of a rarity. */

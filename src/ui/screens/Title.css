@@ -4,10 +4,10 @@
 .title-scene{grid-row:2;grid-column:1;width:100%;position:relative;container-type:size;z-index:1}
 .title-floor{position:absolute;left:0;right:0;bottom:0;height:34%;z-index:0}.title-floor svg{width:100%;height:100%}
 .title-foot{grid-row:3;grid-column:1;z-index:4;width:min(100%,460px);padding:6px 20px calc(14px + var(--safe-b));display:grid;gap:10px;text-align:center}
+.title-foot:has(.savenote){max-height:62vh;overflow-y:auto}
 .title-play .btn-face{min-height:66px;font-size:1.8rem;animation:title-invite 3.2s ease-in-out infinite}
 .title-links{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.title-link .btn-face{padding:8px 6px;font-size:1rem;gap:6px;width:100%;height:100%;flex-wrap:nowrap}
 .title-small{color:var(--cream);font-size:.88rem;font-weight:700;line-height:1.35}.title-small span{white-space:nowrap}
-.title-problem{background:var(--cream);border:4px solid #c9241b;border-radius:14px;padding:10px 12px;text-align:left;display:grid;font-size:.92rem;line-height:1.35}.title-problem b{font:400 1.05rem/1.2 var(--display)}
 /* cast */
 .title-cast{--w:min(74cqw,112cqh);position:absolute;inset:0}
 .title-cast>*{position:absolute}
@@ -32,7 +32,7 @@
 @keyframes title-land{from{transform:translateY(60%) scale(1.2,.5)}}
 /* phone portrait: Dennis fills the width and the socks fill the sky above him */
 @media (max-aspect-ratio:4/5){.title-cast{--w:min(80cqw,84cqh)}
-.title-dennis{bottom:6%}.title-pigeon{z-index:2;left:calc(50% - var(--w)*.62);width:calc(var(--w)*.42);bottom:-3%}.title-coon{left:calc(50% + var(--w)*.31);width:calc(var(--w)*.29);bottom:-1%}
+.title-dennis{bottom:6%}.title-pigeon{z-index:2;left:calc(50% - var(--w)*.62);width:calc(var(--w)*.42);bottom:3%}.title-coon{left:calc(50% + var(--w)*.31);width:calc(var(--w)*.29);bottom:2%}
 .title-bread{left:-9%;top:-14%}.title-potato{right:-8%;top:-10%}
 .title-socks{inset:-4cqh 0 calc(min(80cqw,84cqh)*.42)}.title-say{bottom:calc(min(80cqw,84cqh)*.76)}
 .title-link .btn-face{flex-direction:column;gap:2px;font-size:.95rem}}
@@ -46,3 +46,4 @@
 .title-sock{width:calc(15cqh*var(--k))}}
 @media (min-width:860px) and (min-height:520px){.title-foot{padding-bottom:22px}.title-floor{height:36%}}
 @media (max-height:600px) and (orientation:portrait){.title-floor{height:40%}.title-link .btn-face{min-height:44px;padding:4px}.title-logo{width:62vw}.title-play .btn-face{min-height:56px;font-size:1.5rem}.title-foot{gap:7px;padding-bottom:8px}.title-small{font-size:.8rem}}
+@media (max-height:360px) and (max-width:480px){.stage:has(>.title){height:auto;overflow:visible}.title{position:relative;grid-template-columns:1fr;grid-template-rows:auto 200px auto;overflow:clip}.title-scene{grid-row:2;grid-column:1}.title-foot{grid-row:3;background:var(--brown)}.title-logo{width:230px}}

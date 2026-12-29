@@ -14,15 +14,20 @@
  * anywhere from 80% to 115% of the price depending on the player. (80% is close to the best play, 115% is wanting a profit.)
  * Until the first Corporate box they are saving up, so they sell all but the 10-40% of loot they grow fond of. After that
  * they keep whatever is new, and sell from the shelf when that pays for the next Corporate box. The spread matters: played sharply, Corporate comes in half the time it takes a hoarder.
+  *
+ * Shopping: half of them buy whichever is cheaper of the next upgrade and the next present for Dennis. The other half finish the
+ * room first. A present costs 20 seconds, because he
+ * says something and people stop to read it.
+ * Then Mostly Gloves, played by the same person with the same habits, timed from the first glove box to the glove ending.
  */
-import { UPGRADES } from '../src/content';
+import { KEEPSAKES, UPGRADES } from '../src/content';
 import {
-  boxesOpened, canTake, duplicates, feedPick, has, itemValue, newGame, popupNow, priceOf, rarityOf, reduce, revealSpeed, run,
+  boxesOpened, canTake, duplicates, feedPick, has, itemValue, newGame, nextKeepsake, popupNow, priceOf, rarityOf, reduce, revealSpeed, run,
   scripted, sellAllButNew, shelfCap, shelfUsed, type Action, type GameState, type ShelfBoxId,
 } from '../src/core';
 import { next, seeded } from '../src/core/rng';
 
-interface Result { saver: boolean; marks: Record<string, number>; boxes: number; items: number; minutes: number; lint: number; level: number }
+interface Result { saver: boolean; marks: Record<string, number>; boxes: number; items: number; minutes: number; lint: number; level: number; idle: number; socks: number; left: number; gloves: number; gloveBoxes: number; lefts: number }
 const REVEAL = { soggy: 7, nice: 7, pity: 7, daily: 7, gamer: 18, corporate: 35 };
 const SETTLE = { soggy: 2, nice: 2, pity: 2, daily: 2, gamer: 5, corporate: 9 };
 
@@ -34,6 +39,7 @@ export function play(seed: number, opts: { only?: ShelfBoxId; tapper?: boolean; 
   const minOffer = 0.8 + 0.35 * next(r);
   const curious = 0.3 + 0.4 * next(r);
   const fond = 0.1 + 0.3 * next(r);
+  const roomFirst = next(r) < 0.5;
   const marks: Record<string, number> = {};
   let t = 0;
   const spend = (sec: number) => { t += opts.tapper ? sec : sec * pace * 1.15; };
@@ -47,15 +53,21 @@ export function play(seed: number, opts: { only?: ShelfBoxId; tapper?: boolean; 
   const seen = new Set<string>();
   const first = (k: string, sec: number) => { if (!seen.has(k)) { seen.add(k); if (!opts.tapper) spend(sec); } };
 
+  let end: Pick<Result, 'boxes' | 'items' | 'lint' | 'level' | 'idle' | 'socks' | 'left'> | undefined;
+  let gloves = NaN, gloveBoxes = NaN, lefts = NaN;
+
   while (t < (opts.maxMinutes ?? 1500) * 60) {
     // ---- shop. Before Corporate, saving for the next box comes first, so an upgrade is bought when it costs at most a third
     // of the lint in hand. After that, whenever two more Corporate boxes are still covered.
     if (!opts.only) {
-      for (const u of UPGRADES) {
-        if (s.upgrades.includes(u.id) || (u.needs && !s.upgrades.includes(u.needs))) continue;
+      for (;;) {
+        const u = UPGRADES.find((x) => !s.upgrades.includes(x.id) && (!x.needs || s.upgrades.includes(x.needs)));
+        const k = nextKeepsake(s);
+        const buy = u && k ? (k.price < u.price && !roomFirst ? k : u) : u ?? k;
         const { lint } = run(s);
-        if (!(seen.has('corporate') ? lint >= u.price + 2 * priceOf(s, 'corporate') : lint >= u.price * 3)) break;
-        does({ type: 'upgrade', id: u.id }); spend(10); mark(`up:${u.id}`);
+        if (!buy || !(seen.has('corporate') ? lint >= buy.price + 2 * priceOf(s, 'corporate') : lint >= buy.price * 3)) break;
+        if (buy === k) { does({ type: 'keepsake', id: buy.id }); spend(20); mark(`for:${buy.id}`); }
+        else { does({ type: 'upgrade', id: buy.id }); spend(10); mark(`up:${buy.id}`); }
       }
       const p = popupNow(s);
       if (p) { does({ type: 'popup', id: p.id, yes: p.price <= run(s).lint * 0.05 && next(r) < 0.6 }); spend(6); }
@@ -109,7 +121,17 @@ export function play(seed: number, opts: { only?: ShelfBoxId; tapper?: boolean; 
     does({ type: 'open' });
     spend(opts.tapper ? 1 : REVEAL[want] * (0.3 + 0.7 / revealSpeed(s)));
     does({ type: 'revealDone' });
-    if (run(s).phase === 'ending') { mark('ending'); break; }
+    if (run(s).phase === 'ending') {
+      if (s.run === 'gloves') { gloves = t / 60 - marks.ending!; gloveBoxes = boxesOpened(s) - end!.boxes; lefts = run(s).socksFound; break; }
+      mark('ending');
+      end = {
+        boxes: boxesOpened(s), items: Object.values(s.stats.found).reduce((a, b) => a + b, 0), lint: s.stats.lintEarned, level: s.season.level,
+        idle: run(s).lint, socks: run(s).socksFound, left: UPGRADES.length + KEEPSAKES.length - s.upgrades.length - s.keepsakes.length,
+      };
+      if (opts.only) break;
+      does({ type: 'endingDone' }); does({ type: 'startGloves' });
+      continue;
+    }
     const { tray } = run(s);
     let sell: number[];
     if (opts.only) sell = tray.map((l) => l.uid);
@@ -128,7 +150,8 @@ export function play(seed: number, opts: { only?: ShelfBoxId; tapper?: boolean; 
       spend(opts.tapper ? 0.3 : 5);
     }
   }
-  return { saver, marks, boxes: boxesOpened(s), items: Object.values(s.stats.found).reduce((a, b) => a + b, 0), minutes: t / 60, lint: s.stats.lintEarned, level: s.season.level };
+  const now = { boxes: boxesOpened(s), items: Object.values(s.stats.found).reduce((a, b) => a + b, 0), lint: s.stats.lintEarned, level: s.season.level, idle: run(s).lint, socks: run(s).socksFound, left: 0 };
+  return { saver, marks, minutes: marks.ending ?? t / 60, gloves, gloveBoxes, lefts, ...(end ?? now) };
 }
 
 const at = (xs: number[], q: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(q * xs.length))] ?? NaN;
@@ -139,15 +162,24 @@ if (process.argv[1]?.endsWith('simulate.ts')) {
   const all = Array.from({ length: runs }, (_, i) => play(i + 1));
   const row = (name: string, xs: number[]) => console.log(name.padEnd(24), f(at(xs, 0.1)), f(at(xs, 0.5)), f(at(xs, 0.9)), `${Math.round((xs.length / runs) * 100)}%`.padStart(6));
   console.log(`${runs} players, minutes`.padEnd(24), '     p10   median      p90  reach');
-  const keys = ['afford:nice', 'nice', 'afford:gamer', 'gamer', 'afford:corporate', 'corporate', ...UPGRADES.map((u) => `up:${u.id}`), 'ending'];
+  const keys = ['afford:nice', 'nice', 'afford:gamer', 'gamer', 'afford:corporate', 'corporate', ...UPGRADES.map((u) => `up:${u.id}`), ...KEEPSAKES.map((k) => `for:${k.id}`), 'ending'];
   for (const k of keys) row(k, all.map((x) => x.marks[k]).filter((x): x is number => x !== undefined));
   console.log('\nother figures at the end');
   row('boxes opened', all.map((x) => x.boxes));
   row('items found', all.map((x) => x.items));
+  row('left socks found', all.map((x) => x.socks));
   row('season level', all.map((x) => x.level));
+  row('lint in hand', all.map((x) => x.idle));
+  row('things still to buy', all.map((x) => x.left));
   row('lint earned', all.map((x) => x.lint));
   row('hours, uses the machine', all.filter((x) => x.saver).map((x) => x.minutes / 60));
   row('hours, ignores it', all.filter((x) => !x.saver).map((x) => x.minutes / 60));
+  console.log('\nMostly Gloves');
+  row('minutes', all.map((x) => x.gloves));
+  row('boxes', all.map((x) => x.gloveBoxes));
+  row('left gloves found', all.map((x) => x.lefts));
+  const given = (n: number) => `${Math.round((all.filter((x) => Object.keys(x.marks).filter((k) => k.startsWith('for:')).length >= n).length / runs) * 100)}%`;
+  console.log(`\npresents given by the end of both runs: 1+ ${given(1)}, 3+ ${given(3)}, 5+ ${given(5)}, all 8 ${given(8)}`);
   const hour = (o: Parameters<typeof play>[1]) => at(Array.from({ length: Math.min(runs, 100) }, (_, i) => play(i + 1, { ...o, maxMinutes: 60 }).lint), 0.5);
   console.log('\nlint earned in the first hour, median');
   console.log('  Soggy only, inhumanly fast (1.9 s a box)', hour({ only: 'soggy', tapper: true }));

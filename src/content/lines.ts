@@ -1,4 +1,5 @@
 import type { DennisMood, Line, LineTrigger, RunId } from '../core/types';
+import { curl } from './curl';
 
 type Entry = string | [text: string, mood: DennisMood] | { t: string; m?: DennisMood; run?: RunId; after?: number };
 
@@ -9,7 +10,7 @@ type Entry = string | [text: string, mood: DennisMood] | { t: string; m?: Dennis
 function say(on: LineTrigger, mood: DennisMood, entries: Entry[]): Line[] {
   return entries.map((e, i) => {
     const o = typeof e === 'string' ? { t: e } : Array.isArray(e) ? { t: e[0], m: e[1] } : e;
-    const line: Line = { id: `${on}-${i + 1}`, on, text: o.t.replace(/'/g, '’'), mood: o.m ?? mood };
+    const line: Line = { id: `${on}-${i + 1}`, on, text: curl(o.t), mood: o.m ?? mood };
     if (o.after !== undefined) line.after = o.after;
     const run = o.run ?? (/\bsock/i.test(o.t) ? 'socks' : undefined);
     if (run) line.run = run;
@@ -17,6 +18,8 @@ function say(on: LineTrigger, mood: DennisMood, entries: Entry[]): Line[] {
   });
 }
 const g = (t: string, m?: DennisMood): Entry => ({ t, m, run: 'gloves' });
+/** The glove story: `after` counts left gloves. */
+const hand = (after: number, t: string, m: DennisMood = 'meh'): Entry => ({ t, m, after, run: 'gloves' });
 const at = (after: number, t: string, m: DennisMood = 'meh'): Entry => ({ t, m, after, run: 'socks' });
 
 // ---------------------------------------------------------------- standing about
@@ -77,12 +80,12 @@ const GREETING = say('greeting', 'meh', [
   "Evening. Or morning. I'm cardboard, I go by smell.",
 ]);
 
-const RETURN = say('return', 'happy', [
+const RETURN = say('return', 'meh', [
   "You came back. I hadn't moved, just so you know.",
   "There you are. I saved your spot. It's the one in front of me.",
   "Nothing happened while you were gone. I checked twice.",
   "Oh good. The raccoon was about to start telling me about his screenplay.",
-  "Welcome back. You missed nothing, and I missed you a bit. Next question.",
+  ["Welcome back. You missed nothing, and I missed you a bit. Next question.", 'happy'],
   "Same room, same damp. I've turned slightly.",
   "You've got crumbs on you. Where have you been having toast without me?",
   "The moth said you'd left for good. The moth owes me an apology.",
@@ -121,46 +124,101 @@ const POKED = say('poked', 'suspicious', [
 
 const PICKS = [
   ...say('pick-soggy', 'meh', [
-    "The free one. I put a coat of rain on it this morning.",
-    "That one's been outside. He says it was character building.",
-    "Careful, the bottom goes if you look at it with any force.",
+    "The free one. I put a coat of rain on this morning.",
+    "I've been outside. They said it was character building.",
+    "Careful, my bottom goes if you look at it with any force.",
     "Soggy me. My most honest work.",
-    "He's not wet. He's been wet. There's a wisdom in it.",
-    "Hold him from underneath. Like a cat, or a lasagne.",
+    "I'm not wet. I've been wet. There's a wisdom in it.",
+    "Hold me from underneath. Like a cat, or a lasagne.",
     "No charge. I'd feel terrible.",
     "The rain was free, and I'm just passing on the savings.",
-    "Good choice. Always here, always damp. I aspire to it.",
-    "He's got one thing in him and he's told me not to tell you.",
+    "Good choice. Always here, always damp.",
+    "I've got one thing in me and I've promised not to say what.",
+    "If you hear sloshing, that's me being welcoming.",
+    "I was left near a gutter. I've come round to gutters.",
+    "Mind the puddle. It's mine. I'm training it.",
+    "There's a snail on my back flap. He's only here for the view.",
+    "I used to be crisp. You wouldn't have liked me.",
+    "I've got one dry corner. I'm saving it.",
+    "Pick me up quickly and act natural.",
+    "Somebody stood an umbrella in me once. It came out wetter.",
+    "I dry out completely in about a fortnight. Nobody's ever waited.",
+    "My label's run. I'm either 'kitchen' or 'kittens'.",
+    "It's only water. Mostly water. Don't look that up.",
+    "You bring the hands, I'll bring the damp.",
+    "I've been patted dry with a newspaper. You can read Tuesday on my left side.",
+    "A frog did an inspection this morning. I passed, for a pond.",
+    "I was on special outside a shop. Then inside. Then outside again.",
+    "Don't shake hands with the flap. It comes off, and then we'd both be embarrassed.",
+    "Nobody ever steals me. I've been left on trains.",
+    "Is it still raining? No? Then that's just me.",
+    "I've heard there are nicer boxes. I've heard they're very dry, as people.",
+    "One of my staples has rusted into a little smile. Bottom left.",
+    "There's moss on my left side. I didn't choose it. It chose me, which is more than most.",
+    "I'm about one third puddle. The rest of me's trying.",
+    "Bring a towel next time. Not for me. For whoever you stand next to.",
+    "I squelched just then. We can both pretend it was the floor.",
+    "I've been the free one for years. They keep offering to put me up to one lint.",
   ]),
   ...say('pick-nice', 'suspicious', [
     "Ooh, a hundred lint. Look at me with my hair done.",
-    "The glow means nothing. It's on a loop. I've seen the wiring.",
-    "That lid's magnetic. I've lost two keys and a dessert spoon to it.",
-    "He's glowing gold because he glows gold. That's the whole reason.",
+    "The glow means nothing. It's on a loop. I've seen my own wiring.",
+    "This lid's magnetic. I've lost two keys and a dessert spoon to it.",
+    "I glow gold because I glow gold. That's the whole reason.",
     "White cardboard. No idea who thought that would end well.",
-    "He says 'unboxing experience'. I say 'lid'.",
-    "Don't touch the sides. He'll know.",
-    "Smells like a shop where they fold the bag for you.",
+    "They've told me to say 'unboxing experience'. I say 'lid'.",
+    "Don't touch the sides. I'll know.",
+    "I smell like a shop where they fold the bag for you.",
+    "I've been buffed. Twice. If you look at my left side you can see my right side.",
+    "My ribbon isn't tied to anything. Don't pull it. It'd upset us both.",
+    "I'm trying to look expensive. I've shut my mouth and raised one eyebrow.",
+    "Under this finish there's a banana box. We don't discuss it.",
+    "I've got tissue paper in here. Not the good tissue paper. That's elsewhere.",
+    "There was a training day. We learned to open slowly.",
+    "It's the same sort of thing inside. It's just got better posture.",
+    "Admire the corners before we go on, please. All four. No hurry.",
+    "I'm not allowed to say 'damp' in this outfit.",
+    "I come with a little card. The card says 'card'.",
   ]),
   ...say('pick-gamer', 'wow', [
-    "Ten things. So many lights. I can't find the switch.",
-    "That's me in the dark one. I told them I was a morning box.",
-    "He says he's got a headset. It's two mugs and some wire.",
+    "Ten things. So many lights. I can't find my switch.",
+    "This is me in the dark. I told them I was a morning box.",
+    "I've got a headset on. It's two mugs and some wire.",
     "The green flaps weren't my idea. They make me faster, apparently.",
-    "It hums. The box hums. I've asked it what it wants.",
-    "He's been up since Friday. Speak softly and offer him fruit.",
+    "I hum now. I don't know the tune. I don't think it's finished.",
+    "I've been up since Friday. Speak softly and offer me fruit.",
     "Ten in one go. My tongue's staying home for this, it's all cards.",
     "The lights do nothing. There are settings for them, and those do nothing too.",
+    "I've got four fans. None of them has ever written to me.",
+    "My chair's got a racing stripe. I've never been overtaken in it.",
+    "There was a loading bar. I ate it. It was a wafer.",
+    "One of my lights is called 'calm'. It's the same as the others, but slower.",
+    "I've been asked to say 'let's go'. Where are we going?",
+    "I paused something in 2016 and I'm frightened to go back.",
+    "If I go purple, I'm thinking. If I go orange, open a window.",
+    "I've got a cup holder. The cup's bolted in. Nobody's had the drink out.",
+    "Somebody told me to touch grass. I've got some. It's in the bottom of me.",
+    "They've updated me. I had to close all my flaps and open them again.",
   ]),
   ...say('pick-corporate', 'sleepy', [
-    "Forty items. First, a word from a man who is also me.",
+    "Forty items. First, a word from our chairman, who is also me.",
     "I've put the tie on. It's stapled. It's how I know it's work.",
     "Five thousand lint. We'll be going through it slide by slide.",
     "You'll like this one. There's an agenda, and then there's things.",
-    "He's grey because he was indoors. That's all management is.",
+    "I'm grey because I've been indoors. That's all management is.",
     "Sit anywhere. The good chair's broken, so really, sit anywhere else.",
-    "He's asked me to 'action' something. I've put it in the bin, quite firmly.",
+    "I was asked to 'action' something. I've put it in the bin, quite firmly.",
     "Biscuits are for the visitors. You're the visitor. There are no biscuits.",
+    "I've got a lanyard. It opens a door in a different building.",
+    "You've been here often enough to be senior. Senior what, I'd have to look up.",
+    "I've blocked out your whole afternoon. It was mostly blank already.",
+    "There's a handout. It's one of my flaps. Please hand it back.",
+    "My out-of-office has been on since the flood. I'm standing right here.",
+    "I'd like to thank everyone who couldn't get out of it.",
+    "Forty things, one tie, no windows. We call that a package.",
+    "I did a course on leadership. I led. The others had gone to lunch.",
+    "I've coloured in the spreadsheet. It's a duck now. The figures are still in there.",
+    "Somebody left a stapler in charge while I was out. It's been excellent.",
   ]),
   ...say('pick-pity', 'tender', [
     "This one's on me. Don't make a speech.",
@@ -169,6 +227,10 @@ const PICKS = [
     "All those things and not one disaster. It's not natural. Here.",
     "I put this together by hand. Well. By flap.",
     "I kept the receipt, in case you want to swap it for a different kind word.",
+    "It's not much. I wrapped it myself.",
+    "It won't buy you anything big. It's more of a pat on the back, with a lid.",
+    "I had a small amount of wrapping paper and a large amount of sorry.",
+    "You could sell this for almost nothing. I'd understand. I'd be in the other room.",
   ]),
   ...say('cant-afford', 'meh', [
     "Not enough lint. Check your pockets. No, your real pockets are no use here.",
@@ -293,6 +355,17 @@ const OPENING = say('opening', 'wow', [
   "This is the good part. After this it's all admin.",
   "I can feel it at the bottom. It's either small or shy.",
   "Coming up. Tell me if my tape's showing.",
+  "Hold my flap. Not like that. Like you mean it.",
+  "It's wedged behind the spoon. It's always behind the spoon.",
+  "Could somebody stand behind you? In case you faint. Or I do.",
+  "I can hear it getting its coat on.",
+  "Don't rush me, I'm a professional. I'm not, but I've got tape.",
+  "It's asked for five more minutes. I've said no.",
+  "Knees bent. I haven't got knees. You do that bit.",
+  "There's tapping. It might be keen. It might be the pipes.",
+  "On the count of three. I only know up to two, so brace early.",
+  "Shh. It's on the stairs.",
+  "I practised this in the hall mirror. The mirror's gone to stay with friends.",
 ]);
 
 const NEAR = say('near-miss', 'suspicious', [
@@ -365,6 +438,20 @@ const GOT_SOCK = say('got-sock', 'meh', [
   "That'll make a snake for someone. All it needs is a snake.",
   "Sock o'clock. It's always sock o'clock. I need a new clock.",
   "It's got a name tag sewn in. 'Property of the other sock.' Oh, that's sad.",
+  "I held out hope for about a second there. It was a good second.",
+  "It's clean, at least. Smell it. No? That's fair. I went first.",
+  ["Somebody darned that once. Sat under a lamp and cared about it.", 'tender'],
+  "Fold it in half. Now you've got a wallet with nothing in it.",
+  "That one's been here before. I recognise the walk.",
+  "You took that very well. I was watching your eyebrows.",
+  "That's pure wool. A sheep gave up a whole Tuesday for that.",
+  "I've stopped apologising for these. Sorry. Nearly stopped.",
+  "Elastic's still good. Better than my tape.",
+  "There's a crumb in the toe. So somebody had a nice time.",
+  "I said 'surprise' in my head. It didn't help.",
+  "This one's got a bit of garden on it. Big life, for an ankle.",
+  "Thank you for your patience. That's what the sock said. I'm just passing it on.",
+  "It's trying to look like a scarf. Let it have this.",
   { t: "Two thousand of these and I still check the toe. Every time.", after: 2000 },
   { t: "You've got more socks than the shops now. The shops have rung.", after: 1000 },
   { t: "At this point I think we're the reason everyone's missing one.", after: 3500, m: 'tender' },
@@ -402,6 +489,16 @@ const GOT_JUNK = say('got-junk', 'meh', [
   "Nobody's ever gone to a shop for that. It just turns up, like fog.",
   "Honestly? In this light? Pretty good.",
   "It has a use. We'd need a time machine and a very specific kitchen.",
+  "Keep the box it came in. That's me. Keep me.",
+  ["That used to go with something. You can see it looking round for it.", 'tender'],
+  "I've had three of those and never once met them.",
+  "If anyone rings about it, we only just found it.",
+  "That's older than the house and nearly as damp.",
+  "Put it with the batteries that might work. It'll have company.",
+  "Somebody's dad is looking for that right now, in a shed, breathing loudly.",
+  "I don't know what it came off. I hope whatever it was is still up.",
+  "You'll describe that to a man in a hardware shop one day, using your hands.",
+  "It's not broken. It's between jobs.",
 ]);
 
 const GOT_REST = [
@@ -571,6 +668,8 @@ const SIDE = [
     "Look, he's dotted. You can see straight through him to the skirting board.",
     "He's only an idea. You can tell, he's got no council rates.",
     "Smaller. Dashed outline. No bills. I'd swap with him.",
+    "It's only a small idea so far. That's how I started. I was a leaflet.",
+    "This one won't change your life. It's about the size of a sandwich.",
   ]),
   ...say('idea-deeper', 'suspicious', [
     "Another one. How far down do I go?",
@@ -586,6 +685,7 @@ const SIDE = [
     "Take the lint and back away from the concept.",
     "Sensible. The littlest one's waving. Wave back, it's only polite.",
     "And we'll never know what was in the next one. I'll know. I'll carry it.",
+    "It's not a fortune. It's a thought with some change in its pocket.",
   ]),
   ...say('idea-sock', 'meh', [
     "At the centre of me, it turns out, is laundry.",
@@ -685,38 +785,60 @@ const MILESTONES = [
 
 // ---------------------------------------------------------------- his sock
 
-/** One slow story. `after` is the number of left socks found. It must read in order. */
+/**
+ * One slow story. `after` is the number of left socks found. It must read in order, but a player who opens forty at a time
+ * steps over some, so every line has to make sense without the one before it. The ones that matter most are in by 5,000:
+ * half of players have the sock by about 6,750, and the luckiest tenth by 5,400.
+ */
 const LOST_SOCK = say('lost-sock', 'meh', [
   at(0, "Me? I'm not looking for anything. I just work here.", 'suspicious'),
   at(40, "If a blue one turns up, pop it to one side. No reason.", 'suspicious'),
   at(100, "I look at all of them. It's called quality control."),
   at(180, "Cream stripes. If you see any. I'm asking for the raccoon.", 'suspicious'),
-  at(280, "The raccoon says he never asked about stripes. He's got a terrible memory.", 'suspicious'),
+  at(280, "The raccoon says he never asked about any stripes. He's got a terrible memory.", 'suspicious'),
   at(400, "I had a pair of socks once. A lot of boxes have. It's nothing."),
-  at(550, "I say 'pair'. I've still got the one."),
-  at(700, "It's at the bottom, under the good tissue paper. I don't get it out."),
-  at(900, "You've not seen a right one, have you? No. You'd have said."),
-  at(1100, "Forget I brought it up. How are your corners?", 'suspicious'),
-  at(1350, "They were the first thing anybody ever put in me. Before that I was just flat."),
-  at(1600, "They'd been folded into each other. You know how people do that. Like a little parcel.", 'tender'),
-  at(1900, "I was a new box. I didn't know you were meant to hold on.", 'tender'),
-  at(2200, "Anyway. It's a sock. People lose them every day and go to work."),
-  at(2500, "It was moving day. It was raining. I'm only telling you because it's quiet.", 'sleepy'),
-  at(2850, "Four steps down to the van. I've been over it. Four steps.", 'sleepy'),
-  at(3200, "Someone should've taped me. Then I think, no. I had flaps. I could've done something.", 'tender'),
-  at(3600, "You asked why I'm nearly always full of left socks. You didn't? Oh. I thought you had."),
-  at(4000, "I started keeping any that turned up. In case one of them had seen it.", 'tender'),
-  at(4400, "They haven't. They're socks. I do still ask.", 'tender'),
-  at(4800, "The other one's fine, by the way. It's very clean. It just lies a bit to one side.", 'tender'),
-  at(5200, "Some nights I leave a flap open. It lets the damp in. I don't mind the damp.", 'sleepy'),
-  at(5600, "I told you I was sick of socks. I'm not. I'm sick of it not being that one.", 'tender'),
-  at(6000, "All right. I left my flap open. On the steps. That's how it got out.", 'tender'),
-  at(6400, "I felt it go. It weighed nothing, and I felt it go. I didn't say anything to anyone.", 'tender'),
-  at(6800, "So it isn't you that's looking. Well, it is. I've been letting you think it was only you.", 'tender'),
-  at(7200, "I'd like it back. There. I've never said that with my mouth.", 'tender'),
-  at(7600, "If it never turns up, this was still good. The opening. The company. I'd want you to know that.", 'tender'),
-  at(8000, "It's blue. It has cream stripes. It goes the other way. I'd know it anywhere.", 'tender'),
-  at(8400, "I've moved the tissue paper over. There's room for two. Just so it's ready.", 'tender'),
+  at(520, "When I say I had a pair, I've still got the one."),
+  at(650, "There's a sock at the bottom of me, under the good tissue paper. I don't get it out."),
+  at(800, "You've not seen a right one, have you? No. You'd have said."),
+  at(960, "Forget I asked about right ones. How are your corners?", 'suspicious'),
+  at(1130, "My socks were the first thing anybody ever put in me. Before that I was just flat."),
+  at(1320, "They'd been folded into each other, my two. You know how people do. Like a little parcel.", 'tender'),
+  at(1520, "I was a new box. I didn't know you were meant to hold on.", 'tender'),
+  at(1730, "Anyway. It's a sock. People lose them every day and go to work."),
+  at(1950, "It was moving day. It was raining. I'm only telling you because it's quiet.", 'sleepy'),
+  at(2180, "There were four steps down to the van. I've been over it. Four steps.", 'sleepy'),
+  at(2420, "Someone should've taped me. Then I think, no. I had flaps. I could've done something.", 'tender'),
+  at(2660, "You asked why I'm nearly always full of left socks. You didn't? Oh. I thought you had."),
+  at(2900, "I started keeping any left one that turned up. In case it had seen mine.", 'tender'),
+  at(3150, "I ask the new ones if they've seen it. They haven't. They're socks. I do still ask.", 'tender'),
+  at(3400, "The one I've got left is very clean. It lies a bit to one side, like it's saving a seat.", 'tender'),
+  at(3650, "Some nights I leave a flap open. It lets the damp in. I don't mind the damp.", 'sleepy'),
+  at(3900, "I told you I was sick of socks. I'm not. I'm sick of it not being that one.", 'tender'),
+  at(4150, "All right. I left my flap open, on the steps. That's how it got out.", 'tender'),
+  at(4400, "When it fell out, I felt it go. It weighed nothing. I didn't say anything to anyone.", 'tender'),
+  at(4650, "I've been letting you think it was only you looking. It wasn't ever only you.", 'tender'),
+  at(4900, "I'd like it back. There. I've never said that with my mouth.", 'tender'),
+  at(5200, "If it never turns up, this was still good. The opening. The company. You should know that.", 'tender'),
+  at(5550, "It's blue. It has cream stripes. It goes the other way. I'd know it anywhere.", 'tender'),
+  at(5900, "I've moved the tissue paper over. There's room for two. Just so it's ready.", 'tender'),
+]);
+
+/** plain-left turned up: his sock exactly, facing the wrong way. */
+const NEAR_MATCH = say('near-match', 'tender', [
+  "Blue. Stripes. No. Goes the wrong way.",
+  "Hang on. No. Sorry. I saw the stripes.",
+  "That's the exact blue. It's facing the exact other way.",
+  "Hold that one up to a mirror for me. No. Don't. Put it with the others.",
+  "It's not that one. I knew from the toe. I looked at the rest of it anyway.",
+  ["That pulled my flaps right up. It's nothing. It's the colour.", 'suspicious'],
+  "Close. I don't mean close like the tongue does it. Properly close.",
+  "From behind, that could've been. No. From behind it's still a left.",
+  "There were two made like that. This is the one there's always plenty of.",
+  ["You don't have to keep showing me the blue ones. You can, though.", 'suspicious'],
+  "Same wool. Same stripes. Turned left when it should've turned right.",
+  "I said 'oh' out loud, didn't I? It's just that it's a very good blue.",
+  g("Blue, with stripes. Don't hold it up near the raccoon. Not until we're sure."),
+  g("Wrong hand. I checked the thumb twice. I'll tell him it was a green one."),
 ]);
 
 const ENDING = [
@@ -727,7 +849,7 @@ const ENDING = [
     "You found it. I had my flaps shut this time. I had them shut the whole time.",
     "Give me a minute. I've got something in my eye. It's a sock. It's the sock.",
     g("Well, would you look at that. Other hand. It's here."),
-    g("I didn't think I'd mind this much about a glove. Hang on.", 'wow'),
+    g("Somebody get the raccoon. Don't say why. Tell him it's about the bins.", 'wow'),
   ]),
   ...say('after-ending', 'happy', [
     "They're folded into each other again. I can feel it when I'm falling asleep.",
@@ -737,19 +859,40 @@ const ENDING = [
     "I don't check the toes any more. I look, but it's just to say hello.",
     "Same damp, same moth. I sit differently, though. Have you noticed?",
     "You did that. I only provided the mouth.",
+    "They go out for some air in the afternoon. I have them in before dark.",
+    "I slept with my lid shut. First time in years.",
+    "The moth asked what's different. I said nothing. It knows.",
+    "I keep thinking there's something I've forgotten to worry about.",
+    "Somebody said I look taller. It's the relief. It goes to the corners.",
+    "I still like opening things. It turns out I just like it.",
+    "I had a speech ready for if you never found it. It was good. I've put it in the bin.",
+    "If a left one turns up now, it's just a sock. It's lovely. It's just a sock.",
+    "I've gone a bit soft. Not the damp sort. The other sort.",
+    ["You didn't have to keep going that long. I know how long it was. I was there.", 'tender'],
+    g("The raccoon's got both of them on. He's asked to shake everybody's hand."),
+    g("He's opened one of his boxes. It was a lettuce. He was thrilled."),
   ]),
   ...say('gloves', 'suspicious', [
-    g("Do you own any gloves? Asking for a friend. The friend's a glove."),
     g("So, there's a drawer under the sock drawer. I should've mentioned it.", 'meh'),
     g("This one's not personal. I just think somebody's hand is cold.", 'tender'),
     g("Shorter this time. Gloves are only up to the wrist."),
     g("It's the same job, really. It's just that this time the stock can point.", 'meh'),
     g("I've done this before. I'm practically an expert in one of something.", 'happy'),
-    g("The raccoon's wearing one. He says it's his. It's a left. It's one of ours.", 'suspicious'),
+    // The raccoon's story, told by Dennis. Same rule: each one stands by itself.
+    hand(0, "There's lint in the fingers, look. That's yours, to start you off. Don't ask which fingers.", 'happy'),
+    hand(25, "The raccoon's wearing one of these. Blue, cream stripes. He says it's uniform.", 'suspicious'),
+    hand(85, "I asked the raccoon where his other glove was. He dropped his torch.", 'suspicious'),
+    hand(150, "He's only got the one glove. He swaps it over at midnight, so each paw gets a turn.", 'tender'),
+    hand(215, "He's never opened one box he's bought off us. Not one. They're all in his roof."),
+    hand(280, "I asked why he keeps them shut. He said a shut one might still have it in there.", 'tender'),
+    hand(345, "All that about not looking inside. It isn't policy. He's scared to look.", 'tender'),
+    hand(410, "I didn't say anything clever to him. I just stood nearby for a while. I'm good at that.", 'tender'),
+    hand(480, "I know what it's like, is all. Looking in every box. You know I know.", 'tender'),
+    hand(560, "If his other glove turns up, don't make a fuss. He'll want it to be paperwork.", 'tender'),
   ]),
 ];
 
 export const LINES: Line[] = [
   ...IDLE, ...GREETING, ...RETURN, ...POKED, ...PICKS, ...CLUES, ...OFFERS, ...OPENING, ...NEAR,
-  ...GOT_SOCK, ...GOT_JUNK, ...GOT_REST, ...SOLD, ...KEEPING, ...SIDE, ...MILESTONES, ...LOST_SOCK, ...ENDING,
+  ...GOT_SOCK, ...GOT_JUNK, ...GOT_REST, ...SOLD, ...KEEPING, ...SIDE, ...MILESTONES, ...LOST_SOCK, ...NEAR_MATCH, ...ENDING,
 ];

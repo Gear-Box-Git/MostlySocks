@@ -1,4 +1,5 @@
 import type { SetDef } from '../core/types';
+import { GLOVES } from './items';
 
 export const SETS: SetDef[] = [
   { id: 'damp-lunch', name: 'Damp Lunch', items: ['wet-bread', 'warm-lettuce', 'sandwich-past'],
@@ -38,3 +39,13 @@ export const SETS: SetDef[] = [
     blurb: 'You are so close to here.',
     perk: { kind: 'boxDiscount', box: 'nice', amount: 0.05 }, perkText: 'Suspiciously Nice Dennis costs 5% less.' },
 ];
+
+/**
+ * All sixteen gloves. Shown in Mostly Gloves only. It has no perk, so it isn't one of the twelve and never goes in `setsDone`:
+ * when it is finished, `seen` gets its id and a setDone event is sent.
+ */
+export const GLOVE_SET: Omit<SetDef, 'perk'> = {
+  id: 'show-of-hands', name: 'A Show of Hands', items: GLOVES.map((g) => g.id),
+  blurb: 'All in favour of having a right one, raise your left.',
+  perkText: 'Sixteen hands go up. Nothing else happens.',
+};

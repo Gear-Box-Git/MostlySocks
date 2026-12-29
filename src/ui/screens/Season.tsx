@@ -19,15 +19,15 @@ const JOKES: { level: number; free: string; fancy: string; note: string }[] = [
 ];
 const kinds = SEASON.reduce((n, l) => { n[l.fancy.kind]++; if (l.fancy.kind === 'lint') n.sum += l.fancy.amount; return n; }, { lint: 0, sock: 0, sticker: 0, sum: 0 });
 
-function says(r: SeasonReward, known: boolean): string {
+function says(r: SeasonReward): string {
   if (r.kind === 'lint') return `${fmt(r.amount)} lint`;
   if (r.kind === 'sticker') return `Sticker for Dennis: “${STICKERS.find((x) => x.id === r.id)?.name ?? 'a sticker'}”`;
-  return `${r.laminated ? 'Laminated: ' : ''}${known ? ITEM[r.item]?.name ?? 'A left sock' : 'A left sock you have not met'}`;
+  return `${r.laminated ? 'Laminated: ' : ''}${ITEM[r.item]?.name ?? 'A left sock'}`;
 }
-function Prize({ r, row, got, known }: { r: SeasonReward; row: 'free' | 'fancy'; got: boolean; known: boolean }) {
+function Prize({ r, row, got }: { r: SeasonReward; row: 'free' | 'fancy'; got: boolean }) {
   return (
     <span class="se-cell"><span class={cx('se-card', `se-${row}`, got && 'se-got')}>
-      <span class="se-art">{r.kind === 'sock' ? (known || got ? <ItemArt id={r.item} laminated={r.laminated} /> : <i class="se-q">?</i>) : r.kind === 'sticker' ? <Sticker id={r.id} /> : <><LintIcon size="58%" /><b>{fmt(r.amount)}</b></>}</span>
+      <span class="se-art">{r.kind === 'sock' ? <ItemArt id={r.item} laminated={r.laminated} /> : r.kind === 'sticker' ? <Sticker id={r.id} /> : <><LintIcon size="58%" /><b>{fmt(r.amount)}</b></>}</span>
       {row === 'fancy' && <span class="se-sheen" />}
       <span class="se-foot">{got ? <Icon name="tick" size={14} /> : null}</span>
     </span></span>
@@ -38,7 +38,6 @@ export function SeasonScreen() {
   const s = game.value; const { level, damp, need } = seasonProgress(s); const { fancy } = s.season; const lint = run(s).lint;
   const [at, setAt] = useState(Math.min(SEASON_LEVELS, level + 1)); const [asking, setAsking] = useState(false);
   const cells = useCells(); const still = useReducedMotion(); const desktop = useLayout() === 'desktop';
-  const known = (r: SeasonReward) => r.kind !== 'sock' || !!s.album[r.item];
   // Arrive at the level you are up to, with a couple of finished ones in view.
   useEffect(() => {
     const el = cells.current, c = el?.querySelector<HTMLElement>(`[data-level="${Math.max(1, desktop ? level - 1 : level)}"]`);
@@ -49,8 +48,8 @@ export function SeasonScreen() {
     ...SEASON.map((l) => (
       <button type="button" key={l.level} data-cell={l.level === at ? 'here' : ''} data-level={l.level} aria-pressed={l.level === at} class={cx('se-col', l.level <= level && 'se-past', l.level === level + 1 && 'se-next')}
         onClick={() => { audio.sfx('tap'); setAt(l.level); }}
-        aria-label={`Level ${l.level}${l.level <= level ? ', reached' : ''}. Free: ${says(l.free, known(l.free))}. Fancy: ${says(l.fancy, known(l.fancy))}.`}>
-        <Prize r={l.free} row="free" got={l.level <= level} known={known(l.free)} /><b class="se-num">{l.level}</b><Prize r={l.fancy} row="fancy" got={fancy && l.level <= level} known={known(l.fancy)} />
+        aria-label={`Level ${l.level}${l.level <= level ? ', reached' : ''}. Free: ${says(l.free)}. Fancy: ${says(l.fancy)}.`}>
+        <Prize r={l.free} row="free" got={l.level <= level} /><b class="se-num">{l.level}</b><Prize r={l.fancy} row="fancy" got={fancy && l.level <= level} />
       </button>
     )),
     ...JOKES.map((j) => (
@@ -58,7 +57,7 @@ export function SeasonScreen() {
         <span class="se-cell"><span class="se-card"><span class="se-art"><i class="se-q">?</i></span><span class="se-foot" /></span></span><b class="se-num">{j.level}</b><span class="se-cell"><span class="se-card"><span class="se-art"><i class="se-q">?</i></span><span class="se-foot" /></span></span>
       </button>
     )),
-  ], [at, level, fancy, s.album]);
+  ], [at, level, fancy]);
 
   const now = SEASON[at - 1], joke = JOKES.find((j) => j.level === at);
   const buy = () => {
@@ -75,6 +74,7 @@ export function SeasonScreen() {
           <p>{need ? <><b>{fmt(damp)} of {fmt(need)}</b> damp to level {level + 1}. Every item you open is one damp.</> : <><b>That’s all fifty.</b> There is no more damp to give.</>}</p></div>
       </header>
       <div class="se-rows">
+        <span class="se-back" /><span class="se-back se-back2" />
         <div class="se-scroll" ref={cells} role="group" aria-label="Season levels. Arrow keys browse.">
           <div class="se-labels" aria-hidden="true"><span class="se-lfree">Free</span><span class="se-lfancy">Fancy{!fancy && <Icon name="lock" size={18} />}</span></div>
           {row}
@@ -82,7 +82,7 @@ export function SeasonScreen() {
         {desktop && <div class="se-arrows"><Button aria-label="Earlier levels" sound={null} onClick={() => page(-1)}><Icon name="back" /></Button><Button aria-label="Later levels" sound={null} onClick={() => page(1)}><Icon name="arrow" /></Button></div>}
       </div>
       <section class="se-info" aria-live="polite">
-        {now ? <><h2>Level {at}{at <= level ? ': reached' : at === level + 1 ? ': next' : ''}</h2><p><b class="se-t1">Free</b> {says(now.free, known(now.free))}</p><p><b class="se-t2">Fancy</b> {says(now.fancy, known(now.fancy))}{!fancy && ' (fancy row only)'}</p>{now.note && <p class="se-quip">{now.note}</p>}</>
+        {now ? <><h2>Level {at}{at <= level ? ': reached' : at === level + 1 ? ': next' : ''}</h2><p><b class="se-t1">Free</b> {says(now.free)}</p><p><b class="se-t2">Fancy</b> {says(now.fancy)}{!fancy && ' (fancy row only)'}</p>{now.note && <p class="se-quip">{now.note}</p>}</>
           : joke && <><h2>Level {at}</h2><p><b class="se-t1">Free</b> {joke.free}</p><p><b class="se-t2">Fancy</b> {joke.fancy}</p><p class="se-quip">{joke.note}</p></>}
       </section>
       <div class="se-buy">

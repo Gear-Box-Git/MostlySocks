@@ -1,10 +1,11 @@
 /** Props for the clue table. */
 /** Light from the open lid. It is the same for every box of a kind, so it can never be a clue. */
-export function Light({ kind }: { kind: 'plain' | 'gold' }) {
-  const gold = kind === 'gold';
+export function Light({ kind, ajar }: { kind: 'plain' | 'gold'; ajar: boolean }) {
+  const [side, mid] = kind === 'gold' ? ['#c79300', '#ffc92e'] : ['#857d2e', '#c9bd77'];
   return (
-    <svg class="table-light" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <g fill={gold ? '#ffc400' : '#f3e07a'}><path d="M81 300L-20 0H98L122 300ZM219 300L320 0H202L178 300Z" opacity={gold ? 0.62 : 0.4} /><path d="M122 300L98 0H202L178 300Z" opacity={gold ? 0.95 : 0.62} /></g>
+    <svg class={ajar ? 'table-light is-ajar' : 'table-light'} viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      {ajar ? <><path d="M133 300L-10 0H100L144 300ZM167 300L310 0H200L156 300Z" fill={side} /><path d="M143 300L100 0H200L157 300Z" fill={mid} /></>
+        : <><path d="M81 300L-20 0H98L122 300ZM219 300L320 0H202L178 300Z" fill={side} /><path d="M122 300L98 0H202L178 300Z" fill={mid} /></>}
     </svg>
   );
 }

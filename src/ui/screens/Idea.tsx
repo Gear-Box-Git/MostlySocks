@@ -1,11 +1,12 @@
 /** The Idea of Dennis: a box in the box in the box. Every step was settled when the outer box was packed. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { IDEA, ideaPrize, run, type IdeaState, type ItemId } from '../../core';
+import { IDEA, ideaPrize, priceOf, run, type IdeaState, type ItemId } from '../../core';
 import { ITEM, VERY_SMALL_DENNIS } from '../../content';
 import { Burst, ConfettiPiece, Dennis, ItemArt, LintIcon, Rays, type DennisSkin } from '../../art';
 import { audio } from '../../audio';
-import { dispatch, game, line, say } from '../../app/store';
-import { Bubble, Button, Tag, announce, cx, fmt, useKeys, useLayout, useReducedMotion } from '../kit';
+import { dispatch, game, line, say, speak } from '../../app/store';
+import { Bubble, Button, Tag, announce, cx, fmt, thing as thingNow, useArrival, useKeys, useLayout, useReducedMotion } from '../kit';
+import { oncePerPress } from './ShelfTalk';
 import './Idea.css';
 
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
@@ -29,10 +30,17 @@ export function IdeaScreen() {
   const later = (f: () => void, ms: number) => { timers.current.push(setTimeout(f, ms)); };
   const { depth, status } = shown;
   const prize = ideaPrize(s, depth);
-  const thing = s.run === 'gloves' ? 'glove' : 'sock';
+  const thing = thingNow();
+  /** Losing a prize to a held key or a second tap would be cruel, so every new choice ignores its first moment. */
+  const once = useArrival(650, `${depth} ${status}`);
 
   useEffect(() => {
-    if (status === 'choosing') { line(depth === 1 ? 'idea-found' : 'idea-deeper'); audio.sfx('nestOpen'); }
+    if (status === 'choosing') {
+      // Late on, the first prize is small change, and he knows it.
+      if (depth === 1 && s.stats.opened.corporate > 0 && prize * 2 < priceOf(s, 'corporate')) speak(`${fmt(prize)} lint. I know what you paid for me. It’s only a small idea. They get bigger.`, 'tender');
+      else line(depth === 1 ? 'idea-found' : 'idea-deeper');
+      audio.sfx('nestOpen');
+    }
     return () => timers.current.forEach(clearTimeout);
   }, []);
   useEffect(() => { audio.music('idea', { depth }); }, [depth]);
@@ -63,6 +71,7 @@ export function IdeaScreen() {
     if (e?.type !== 'idea') return;
     const next: Shown = { depth: e.depth, status: e.status, item: e.item?.item, sold: events.some((x) => x.type === 'sold') };
     finish.current = () => settle(next);
+    say.value = null; // whatever he was saying was about the last box
     setAct('shake'); audio.sfx('shake', { pitch: depth });
     later(() => { setAct('pop'); audio.sfx('nestOpen', { pitch: depth }); }, quick ? 80 : 620);
     later(() => finish.current?.(), quick ? 200 : 1150);
@@ -83,14 +92,14 @@ export function IdeaScreen() {
   const title = status === 'sock' ? `It was a ${thing}` : status === 'kept' ? 'Kept it' : status === 'bottom' ? 'Ten boxes deep' : deep(depth);
   const talk = say.value;
   return (
-    <div ref={root} class={cx('idea', `idea-${layout}`, `idea-is-${status}`)} onClick={() => finish.current?.()}>
+    <div ref={root} onKeyDownCapture={oncePerPress} class={cx('idea', `idea-${layout}`, `idea-is-${status}`)} onClick={() => finish.current?.()}>
       {status === 'bottom' ? <Rays colour="#ffdd1f" colour2="#ffc400" spin cy={52} /> : <Rays colour="#2c1b5e" colour2="#372470" spin={status === 'choosing'} cy={62} />}
       <header class="idea-head">
         <h1>{title}</h1>
         {status === 'sock' && <p>{shown.item ? `${ITEM[shown.item]?.name}. ` : ''}{shown.sold ? 'The shelf is full, so it went for lint.' : 'It’s on your shelf.'} There is no prize.</p>}
       </header>
 
-      {status === 'bottom' ? <Bottom prize={prize} /> : <Nest shown={shown} act={act} slots={layout === 'desktop' ? 6 : 4} bleed={layout === 'phone'} still={still} />}
+      {status === 'bottom' ? <Bottom prize={prize} /> : <Nest shown={shown} act={act} slots={layout === 'desktop' ? 6 : 5} phone={layout === 'phone'} still={still} />}
       {status !== 'bottom' && <div class="idea-floor" />}
       <div class="idea-say">{talk && act === 'wait' && <Bubble key={talk.id} side="down">{talk.text}</Bubble>}</div>
 
@@ -98,17 +107,18 @@ export function IdeaScreen() {
         {status === 'choosing' ? (
           <>
             <div class="idea-pair">
-              <Button big class="idea-keep" sound={null} onClick={keep}>Keep it: {fmt(prize)}</Button>
-              <Button big tone="lime" data-main class="idea-deeper" sound={null} aria-describedby="idea-odds" onClick={(e: MouseEvent) => { e.stopPropagation(); deeper(); }}>One deeper</Button>
+              <Button big data-main class="idea-keep" sound={null} onClick={once(keep)}>Keep it: {fmt(prize)}</Button>
+              <Button big tone="lime" class="idea-deeper" sound={null} aria-describedby="idea-odds" onClick={(e: MouseEvent) => { e.stopPropagation(); if (finish.current) deeper(); else once(deeper)(); }}>One deeper</Button>
             </div>
             <p id="idea-odds" class="idea-odds">50% better, 50% {thing}
               <small>{depth === IDEA.maxDepth - 1 ? `Next: ${fmt(ideaPrize(s, depth + 1))}, and whoever is at the bottom` : `Next prize: ${fmt(ideaPrize(s, depth + 1))} lint`}</small>
             </p>
+            <Ladder depth={depth} met={s.smallDennis} />
           </>
         ) : (
           <>
             {status !== 'sock' && <p class="idea-won"><LintIcon size={34} /> {fmt(prize)} lint</p>}
-            <Button big tone="lime" data-main onClick={done}>{status === 'bottom' ? 'Take him home' : status === 'sock' ? 'Fair enough' : 'Back to the shelf'}</Button>
+            <Button big tone="lime" data-main onClick={once(done)}>{status === 'bottom' ? 'Take him home' : status === 'sock' ? 'Fair enough' : 'Back to the shelf'}</Button>
           </>
         )}
         {status !== 'bottom' && <p class="idea-small">All of this was decided when the box was packed. You are only finding out.</p>}
@@ -117,8 +127,20 @@ export function IdeaScreen() {
   );
 }
 
+/** How far down it goes, and a shape at the end of it. Somebody lives there. */
+function Ladder({ depth, met }: { depth: number; met: boolean }) {
+  return (
+    <div class="idea-ladder">
+      <span aria-hidden="true">{Array.from({ length: IDEA.maxDepth - 1 }, (_, i) => <i key={i} class={cx(i < depth && 'is-past')} style={{ width: `${20 - i * 1.4}px` }} />)}</span>
+      <span class="idea-who" aria-hidden="true">{met ? <Dennis skin="tiny" mood="happy" open shadow={false} /> : (
+        <svg viewBox="0 0 100 84"><path d="M12 26L2 6L38 14L50 20L62 14L98 6L88 26L85 80H15Z" fill="#7a63d6" /><g fill="#fff3dc"><ellipse cx="37" cy="46" rx="9" ry="12" /><ellipse cx="63" cy="46" rx="9" ry="12" /></g><g fill="#2a1608"><circle cx="34" cy="48" r="4.500" /><circle cx="60" cy="48" r="4.500" /></g></svg>)}</span>
+      <p><span class="sr">Box {depth} of {IDEA.maxDepth}. </span>{met ? 'Number ten. You’ve met.' : 'Somebody lives in number ten.'}</p>
+    </div>
+  );
+}
+
 /** The row. Each box keeps its own element, so going deeper is one long zoom made of transforms. */
-function Nest({ shown, act, slots, bleed, still }: { shown: Shown; act: 'wait' | 'shake' | 'pop'; slots: number; bleed: boolean; still: boolean }) {
+function Nest({ shown, act, slots: most, phone, still }: { shown: Shown; act: 'wait' | 'shake' | 'pop'; slots: number; phone: boolean; still: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
@@ -127,29 +149,42 @@ function Nest({ shown, act, slots, bleed, still }: { shown: Shown; act: 'wait' |
   }, []);
   const { depth, status } = shown;
   const plain = game.value.run === 'gloves' ? 'glove-plain' : 'plain-left';
-  const n = Math.min(depth + 1, slots);
+  // A phone has height to spare, so there they stand inside each other. On its side there is only room for a row of four.
+  const tower = phone && box.h > box.w * 0.62; const slots = phone && !tower ? 4 : most;
+  // The box it all came in leaves once there are enough others: five deep is five boxes.
+  const n = Math.min(Math.max(2, depth), slots);
   let across = 0;
   for (let j = 0; j < n - 1; j++) across += SHRINK ** j * STEP;
   const last = SHRINK ** (n - 1);
   across += last * 0.86 + 0.14;
   // On a phone the biggest one stands half out of the picture, which leaves the small ones big enough to read.
-  const cut = bleed && n >= slots ? 0.34 : 0;
-  const big = Math.min(box.w / (across - cut), box.h * 1.24, 820);
+  const cut = phone && !tower && n >= slots ? 0.34 : 0;
+  const big = Math.min(box.w / (across - cut), box.h * (status === 'sock' ? 0.92 : 1.24), 820);
   const left = Math.max(0, (box.w - big * (across - cut)) / 2) - big * cut;
   const place = (i: number) => {
     const j = i - (depth + 1 - n);
     const at = j >= 0 ? (1 - SHRINK ** j) / (1 - SHRINK) : -Array.from({ length: -j }, (_, k) => SHRINK ** (-k - 1)).reduce((a, b) => a + b, 0);
     return { x: left - big * 0.06 + big * STEP * at, k: (big * SHRINK ** j) / BASE };
   };
-  const size = big * last;
+  // Feet to lid is 0.53 of a box's width. Each one stands a little way down inside the last.
+  const RISE = 0.475;
+  const tall = Array.from({ length: n - 1 }, (_, j) => SHRINK ** j * RISE).reduce((a, b) => a + b, 0);
+  // The sock stands on top of the lot, and is never drawn smaller than 120.
+  const wide = Math.min(box.w * 1.06, status === 'sock' ? Math.min(box.h / (tall + last * 1.5), (box.h - 122) / (tall + last * 0.5)) : box.h / (tall + last * 0.76));
+  const stack = (i: number) => {
+    const j = i - (depth + 1 - n), w = wide * SHRINK ** j;
+    const up = j >= 0 ? RISE * (1 - SHRINK ** j) / (1 - SHRINK) : -RISE * 1.6 * -j;
+    return { x: (box.w - w) / 2 + (j ? (j % 2 ? 1 : -1) * w * 0.07 : 0), y: -wide * up, k: w / BASE };
+  };
+  const size = tower ? wide * last : big * last;
   return (
-    <div class="idea-nest" ref={ref} role="img" aria-label={`${depth + 1} boxes, each inside the last. The smallest one is ${status === 'sock' ? `open. It holds a ${plain === 'glove-plain' ? 'glove' : 'sock'}` : 'shut and glowing'}.`}>
+    <div class="idea-nest" data-tower={tower || undefined} ref={ref} role="img" aria-label={`${n} boxes, each inside the last. The smallest one is ${status === 'sock' ? `open. It holds a ${thingNow()}` : 'shut and glowing'}.`}>
       {box.w > 0 && Array.from({ length: depth + 1 }, (_, i) => {
-        const { x, k } = place(i); const end = i === depth;
+        const { x, y, k } = tower ? stack(i) : { ...place(i), y: 0 }; const end = i === depth;
         const open = !end || act === 'pop' || status === 'sock';
         const mood = status === 'sock' ? (i % 2 ? 'suspicious' : 'meh') : status === 'kept' ? 'happy' : end ? (act === 'shake' ? 'burp' : 'happy') : 'wow';
         return (
-          <div key={i} class={cx('idea-box', end && 'idea-end', i < depth + 1 - n && 'idea-gone')} style={{ transform: `translate(${x}px,0) scale(${k})` }}>
+          <div key={i} class={cx('idea-box', end && 'idea-end', i < depth + 1 - n && 'idea-gone', tower && i > depth + 1 - n && 'idea-within')} style={{ transform: `translate(${x}px,${y}px) scale(${k})` }}>
             <div class={cx('idea-in', i > 0 && end && !still && 'idea-born')}>
               {end && status !== 'sock' && <div class="idea-glow"><Burst spin /></div>}
               <div class={cx(end && act === 'shake' && 'idea-shake', end && act === 'pop' && 'idea-pop')}><Dennis skin={SKINS[i]} mood={mood} open={open} look={end ? 0 : 0.8} /></div>

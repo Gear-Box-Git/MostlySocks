@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { boxesOpened, run } from '../../core';
 import { Dennis, Icon, ItemArt, Logo, Raccoon, Rays, Sock, type IconName } from '../../art';
-import { game, go, saveProblem, takeBox, type Screen } from '../../app/store';
+import { game, go, takeBox, type Screen } from '../../app/store';
 import { audio } from '../../audio';
+import { SaveNotice } from '../SaveNotice';
 import { Button, cx, useKeys, useReducedMotion } from '../kit';
 import { Says, poke, useTalk } from './ShelfTalk';
 import './Title.css';
@@ -22,7 +23,6 @@ export function TitleScreen() {
   const dennis = useRef<HTMLSpanElement>(null); const [burst, setBurst] = useState(0);
   const play = () => { go('play'); if (fresh) takeBox('soggy'); };
   useKeys({ Enter: (e) => { if (!e.repeat) { audio.sfx('tap'); play(); } } });
-  const problem = saveProblem.value;
   const socks = useMemo(() => ARC.map(([x, y, turn, k, dye], i) => (
     <span key={i} class={cx('title-sock', i > 1 && i < 7 && 'title-mid')} style={{ left: `${x}%`, top: `${y}%`, '--k': k, animationDelay: `${-i * 0.7}s` }}>
       <span style={{ rotate: `${turn}deg` }}><Sock base={DYE[dye]![0]} accent="#fff3dc" pattern="stripes" /></span>
@@ -36,7 +36,7 @@ export function TitleScreen() {
         <div class="title-socks" aria-hidden="true">{socks}</div>
         <div class="title-cast">
           <span class="title-pigeon"><ItemArt id="pigeon-law" /></span>
-          <span class="title-coon"><i class="title-ladder"><ItemArt id="half-ladder" /></i><Raccoon mood="shock" /></span>
+          <span class="title-coon"><i class="title-ladder"><ItemArt id="half-ladder" /></i><Raccoon mood="cool" /></span>
           <div class="title-dennis">
             {!reduced && <span class="title-flights" aria-hidden="true">{FLY.map((f, i) => (
               <i key={i} style={{ '--x': `${f.x}cqw`, '--t': `${f.turn}deg`, animationDelay: `${i * 1.3 - 2}s` }}><Sock base={DYE[f.dye % 5]![0]} accent="#fff3dc" pattern="stripes" /></i>))}</span>}
@@ -45,7 +45,7 @@ export function TitleScreen() {
             <span class="title-bread" aria-hidden="true"><ItemArt id="wet-bread" /></span>
             <span class="title-potato" aria-hidden="true"><ItemArt id="signed-potato" /></span>
             <button type="button" class="title-poke" aria-label="Poke Dennis" onClick={() => { poke(dennis.current, reduced); setBurst(burst + 1); }}>
-              <span ref={dennis}><Dennis skin="soggy" mood={speech ? speech.mood : 'wow'} open talking={talking} stickers={s.stickers} /></span>
+              <span ref={dennis}><Dennis skin="soggy" mood={speech ? speech.mood : 'grin'} open talking={talking} stickers={s.stickers} /></span>
             </button>
           </div>
         </div>
@@ -53,12 +53,7 @@ export function TitleScreen() {
       </div>
       <h1 class="title-logo"><span class="sr">Mostly {s.run === 'gloves' ? 'Gloves' : 'Socks'}</span><Logo gloves={s.run === 'gloves'} /></h1>
       <div class="title-foot">
-        {problem && (
-          <div class="title-problem" role="alert">
-            <b>{problem.startsWith('This browser') ? 'Your game may not be kept' : 'Your save would not open'}</b>
-            <span>{problem}{problem.startsWith('This browser') ? '' : ' A copy of it has been kept in this browser. Nothing was thrown away.'}</span>
-          </div>
-        )}
+        <SaveNotice place="title" />
         <Button tone="lime" big class="title-play" onClick={play}>{fresh ? 'Play' : 'Carry on'}</Button>
         <div class="title-links">{link('settings', 'settings', 'Settings')}{link('odds', 'odds', 'Odds')}{link('credits', 'credits', 'Credits')}</div>
         <p class="title-small">No real money, ever. Lint only, and lint is worthless. <span>Version {__APP_VERSION__}</span></p>

@@ -4,11 +4,12 @@ import {
   BOXES, duplicates, favouriteLimit, has, itemValue, RARITIES, RARITY, run, setProgress, shelfCap, shelfUsed,
   type ItemDef, type Rarity,
 } from '../../core';
-import { CERTIFICATES, GLOVES, ITEM, ITEMS, ITEMS_BY_RARITY, SETS, UPGRADES } from '../../content';
+import { CERTIFICATES, GLOVE_SET, GLOVES, ITEM, ITEMS, ITEMS_BY_RARITY, SETS, UPGRADES } from '../../content';
 import { Icon, ItemArt } from '../../art';
 import { audio } from '../../audio';
-import { dispatch, game, go, refused } from '../../app/store';
-import { Button, Meter, Modal, RarityMark, announce, cx, fmt, useLayout } from '../kit';
+import { dispatch, game, go, line, refused, say } from '../../app/store';
+import { Button, Meter, Modal, RarityMark, announce, cx, fmt, rarityName, useArrival, useLayout } from '../kit';
+import { SHARE_SAID, shareImage } from '../share';
 import { rank, stackUp, useCells, type Stack } from './AlbumParts';
 import './Album.css';
 
@@ -24,12 +25,14 @@ const SORTS: Record<Sort, [string, (a: Stack, b: Stack) => number]> = {
 const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 const labelMaker = UPGRADES.find((u) => u.effect.kind === 'bulkSell')?.name ?? 'an upgrade';
 /** Kept while the game is open, so coming back lands where you were. */
-let lastView: View = 'shelf';
+let lastView: View | null = null;
 
 export function AlbumScreen() {
-  const [view, setView] = useState<View>(lastView); lastView = view;
   const tabs = useRef<HTMLDivElement>(null); const body = useRef<HTMLDivElement>(null);
-  const s = game.value; const found = ITEMS.filter((i) => s.album[i.id]).length;
+  const s = game.value;
+  // With nothing on the shelf, the things already found are the better welcome.
+  const [view, show] = useState<View>(() => lastView ?? (run(s).shelf.length ? 'shelf' : 'found')); const setView = (v: View) => { lastView = v; show(v); };
+  const found = ITEMS.filter((i) => s.album[i.id]).length;
   const count: Record<View, string> = { shelf: `${shelfUsed(s)} of ${shelfCap(s)}`, found: `${found} of ${ITEMS.length}`, sets: `${s.setsDone.length} of ${SETS.length}` };
   useEffect(() => { body.current?.scrollTo(0, 0); }, [view]);
   const move = (e: KeyboardEvent) => {
@@ -95,7 +98,7 @@ function Shelf() {
   const art = useMemo(() => new Map(all.map((k) => [k.key, <ItemArt id={k.item} laminated={k.laminated} />])), [all]);
   const grid = useMemo(() => list.map((k) => (
     <button type="button" key={k.key} data-cell={k.key === here ? 'here' : ''} class={cx('al-cell', `r-${k.rarity}`)} aria-pressed={k.key === here} onClick={() => { audio.sfx('tap'); choose(k); }}
-      aria-label={`${k.name}${k.laminated ? ', laminated' : ''}, ${RARITY[k.rarity].name}, ${plural(k.loot.length, 'copy', 'copies')}, ${k.gift ? 'a gift' : `${fmt(k.value)} lint each`}${k.favs ? ', favourite' : ''}`}>
+      aria-label={`${k.name}${k.laminated ? ', laminated' : ''}, ${rarityName(k.rarity, k.item)}, ${plural(k.loot.length, 'copy', 'copies')}, ${k.gift ? 'a gift' : `${fmt(k.value)} lint each`}${k.favs ? ', favourite' : ''}`}>
       <span class="al-stand">{art.get(k.key)}
         {k.loot.length > 1 && <span class="al-count">×{fmt(k.loot.length)}</span>}
         {k.favs > 0 && <span class="al-heart"><Icon name="heart" size={20} /></span>}
@@ -126,14 +129,14 @@ function Shelf() {
             {(['all', ...RARITIES] as const).map((f) => {
               const n = f === 'all' ? r.shelf.length : all.reduce((t, k) => t + (k.rarity === f ? k.loot.length : 0), 0);
               return <button type="button" key={f} class={cx('al-chip', f !== 'all' && `r-${f}`)} aria-pressed={filter === f} onClick={() => { audio.sfx('tap'); setFilter(f); }}>
-                {f === 'all' ? 'All' : <><span class="al-sym" aria-hidden="true">{RARITY[f].symbol}</span><span class="al-chipname">{RARITY[f].name}</span></>} <i>{fmt(n)}</i></button>;
+                {f === 'all' ? 'All' : <><span class="al-sym" aria-hidden="true">{RARITY[f].symbol}</span><span class="al-chipname">{rarityName(f)}</span></>} <i>{fmt(n)}</i></button>;
             })}
           </div>
           <label class="al-sort"><span>Sort</span><select ref={top} value={sort} onChange={(e) => setSort(e.currentTarget.value as Sort)}>{Object.entries(SORTS).map(([k, [name]]) => <option key={k} value={k}>{name}</option>)}</select></label>
           <Button class="al-dupes" tone={bulk && spare.length ? 'pink' : 'cream'} why={!bulk ? `Needs the ${labelMaker}, from the Room` : !spare.length ? 'No spare copies' : undefined} onClick={() => setClearing(true)}>Sell duplicates{bulk && spare.length ? ` (${fmt(spare.length)})` : ''}</Button>
         </div>
         {!at && note && <p class="al-note" role="status">{note}</p>}
-        {list.length ? <div class="al-grid" ref={cells}>{grid}</div> : <p class="al-none">No {filter === 'all' ? 'loot' : `“${RARITY[filter as Rarity].name}”`} on the shelf. Not today.</p>}
+        {list.length ? <div class="al-grid" ref={cells}>{grid}</div> : <p class="al-none">No {filter === 'all' ? 'loot' : `“${rarityName(filter as Rarity)}”`} on the shelf. Not today.</p>}
         <Specials />
       </div>
       <Side title={at?.name ?? 'Item'} open={!!at} onClose={() => choose(null)} empty="Pick something off the shelf to have a proper look at it.">
@@ -151,11 +154,14 @@ function Shelf() {
 
 function StackDetail({ k, note, setNote, sell }: { k: Stack; note: string; setNote: (t: string) => void; sell: (uids: number[]) => void }) {
   const s = game.value; const n = k.loot.length; const free = k.loot.filter((l) => !l.fav); const spare = k.favs ? free : free.slice(1);
+  // Selling one leaves the button where it was, for a different copy. A breath between sales keeps a double tap to one.
+  const once = useArrival(250, `${k.key} ${n}`);
   const heart = () => {
     if (k.favs) { k.loot.filter((l) => l.fav).forEach((l) => dispatch({ type: 'favourite', uid: l.uid, on: false })); audio.sfx('tap'); setNote('No longer a favourite. It took it well.'); return; }
     const no = refused(dispatch({ type: 'favourite', uid: k.loot[0]!.uid, on: true }));
     audio.sfx(no ? 'refuse' : 'favourite');
-    const text = no ? `You already have ${favouriteLimit(s)} favourites. That is half the shelf, and the limit.` : 'Favourite. It can’t be sold, traded or fed to anything.';
+    const text = no ? `You already have ${favouriteLimit(s)} favourites. That is half the shelf, and the limit.`
+      : `Favourite. It can’t be sold, traded or fed to anything.${line('favourite') && say.value ? ` Dennis: “${say.value.text}”` : ''}`;
     setNote(text); announce(text);
   };
   return (
@@ -163,7 +169,7 @@ function StackDetail({ k, note, setNote, sell }: { k: Stack; note: string; setNo
       <Portrait id={k.item} rarity={k.rarity} laminated={k.laminated} />
       <div class="al-words">
         <h2>{k.name}</h2>
-        <p class="al-kind"><RarityMark rarity={k.rarity} />{k.laminated && <span>Laminated</span>}</p>
+        <p class="al-kind"><RarityMark rarity={k.rarity} item={k.item} />{k.laminated && <span>Laminated</span>}</p>
         <p>{ITEM[k.item]?.blurb}</p>
         {CERTIFICATES[k.item] && <p class="al-cert">{CERTIFICATES[k.item]}</p>}
         <dl class="al-facts">
@@ -174,8 +180,8 @@ function StackDetail({ k, note, setNote, sell }: { k: Stack; note: string; setNo
       </div>
       <div class="al-acts">
         <button type="button" class="btn al-fav" aria-pressed={k.favs > 0} onClick={heart}><span class="btn-face"><Icon name="heart" size={22} />{k.favs ? (n > 1 ? `${fmt(k.favs)} of ${fmt(n)} safe` : 'Favourite') : n > 1 ? 'Keep one safe' : 'Make favourite'}</span></button>
-        <Button sound={null} why={free.length ? undefined : 'Favourites stay'} onClick={() => sell([free.at(-1)!.uid])}>{k.gift ? 'Let one go' : `Sell one for ${fmt(k.value)}`}</Button>
-        {n > 1 && <Button sound={null} why={spare.length ? undefined : 'Favourites stay'} onClick={() => sell(spare.map((l) => l.uid))}>Sell {fmt(spare.length)}, keep {fmt(n - spare.length)}{spare.length > 0 && <small>{fmt(spare.length * k.value)} lint</small>}</Button>}
+        <Button sound={null} why={free.length ? undefined : 'Favourites stay'} onClick={once(() => sell([free.at(-1)!.uid]))}>{k.gift ? 'Let one go' : `Sell one for ${fmt(k.value)}`}</Button>
+        {n > 1 && <Button sound={null} why={spare.length ? undefined : 'Favourites stay'} onClick={once(() => sell(spare.map((l) => l.uid)))}>Sell {fmt(spare.length)}, keep {fmt(n - spare.length)}{spare.length > 0 && <small>{fmt(spare.length * k.value)} lint</small>}</Button>}
       </div>
       {n === 1 && !k.favs && <p class="al-small">Your only one here. The Collection remembers it either way.</p>}
       <p class="al-note" role="status">{note}</p>
@@ -245,7 +251,7 @@ function Collection() {
             <Portrait id={open.id} rarity={open.rarity} dark={!got} />
             <div class="al-words">
               <h2>{got ? open.name : '???'}</h2>
-              <p class="al-kind">{glove ? <span>Left glove</span> : <RarityMark rarity={open.rarity} />}</p>
+              <p class="al-kind">{glove ? <span>Left glove</span> : <RarityMark rarity={open.rarity} item={open.id} />}</p>
               {got ? <p>{open.blurb}</p> : <p>Not found yet. {glove ? 'Left gloves turn up in the second run.' : `A Soggy Dennis holds something from “${RARITY[open.rarity].name}” ${BOXES.soggy.odds[rank(open.rarity)]}% of the time.`}</p>}
               {got > 0 && CERTIFICATES[open.id] && <p class="al-cert">{CERTIFICATES[open.id]}</p>}
               {got > 0 && <dl class="al-facts"><div><dt>Found</dt><dd>{plural(got, 'time')}</dd></div><div><dt>On the shelf</dt><dd>{fmt(run(s).shelf.filter((l) => l.item === open.id).length)}</dd></div></dl>}
@@ -260,8 +266,9 @@ function Collection() {
 
 // ---------------------------------------------------------------- sets
 function Sets() {
-  const s = game.value;
-  const list = useMemo(() => SETS.map((x) => ({ x, ...setProgress(s, x.id), done: s.setsDone.includes(x.id) })), [s.album, s.setsDone]);
+  const s = game.value; const [said, setSaid] = useState({ id: '', text: '' });
+  const share = async (x: { id: string; name: string; items: readonly string[] }) => { setSaid({ id: x.id, text: 'Drawing it…' }); const r = await shareImage({ kind: 'set', name: x.name, items: x.items }); setSaid({ id: x.id, text: SHARE_SAID[r] }); };
+  const list = useMemo(() => [...(s.run === 'gloves' ? [GLOVE_SET] : []), ...SETS].map((x) => { const p = setProgress(s, x.id); return { x, ...p, done: x === GLOVE_SET ? p.have === p.of : s.setsDone.includes(x.id) }; }), [s.album, s.setsDone, s.run]);
   return (
     <div class="al-main al-setpage">
       <p class="al-intro">Find every piece once and the perk is yours for good. You can sell the pieces: the album remembers.</p>
@@ -269,11 +276,12 @@ function Sets() {
         <li key={x.id} class={cx('al-set', done && 'al-done')}>
           <h2>{x.name}</h2><p class="al-blurb">{x.blurb}</p>
           <ul class="al-pieces">{x.items.map((id) => {
-            const got = !!s.album[id]; const d = ITEM[id];
+            const got = !!s.album[id]; const d = ITEM[id] ?? GLOVES.find((g) => g.id === id);
             return <li key={id} class={got ? '' : 'al-dark'}><ItemArt id={id} /><span>{got ? d?.name : <><span aria-hidden="true">???</span><span class="sr">Not found yet</span></>}</span></li>;
           })}</ul>
           <div class="al-prog"><Meter value={have} max={of} label={`${x.name}: ${have} of ${of} pieces`} colour={done ? 'var(--lime)' : 'var(--pink)'} /><b>{have} of {of}</b></div>
           <p class="al-perk">{done ? <Icon name="tick" size={18} /> : <Icon name="lock" size={18} />}<span><b>{done ? 'Perk on: ' : 'Perk: '}</b>{x.perkText}</span></p>
+          {done && <div class="al-share"><Button onClick={() => share(x)} aria-label={`Share the picture of ${x.name}`}>Share the picture</Button><p role="status">{said.id === x.id ? said.text : ''}</p></div>}
         </li>
       ))}</ul>
     </div>

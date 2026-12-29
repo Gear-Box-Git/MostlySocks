@@ -1,8 +1,9 @@
-import { POPUPS, SETS, UPGRADES } from '../content';
+import { GLOVES, GLOVE_SET, KEEPSAKES, POPUPS, SETS, UPGRADES } from '../content';
 import { isRight, rarityOf } from './items';
-import { BASE_SHELF, BOXES, IDEA, OFFER, GAMER_UPDATES, PITY_LIMIT, RARITY, RIGHT_GLOVE, RIGHT_SOCK } from './tables';
+import { int, seeded } from './rng';
+import { BASE_SHELF, BOXES, IDEA, OFFER, GAMER_UPDATES, GLOVES_EVERY, GLOVES_FIRST, KEEPSAKES_AFTER, PITY_LIMIT, RARITY, RIGHT_GLOVE, RIGHT_SOCK } from './tables';
 import type {
-  BoxId, GameState, LootItem, PerkKind, Rarity, RefusalReason, RunId, RunState, ShelfBoxId, ShopPopup, UpgradeEffect,
+  BoxId, DennisMood, GameState, KeepsakeDef, LootItem, PerkKind, Rarity, RefusalReason, RunId, RunState, ShelfBoxId, ShopPopup, UpgradeEffect,
 } from './types';
 
 type S = Readonly<GameState>;
@@ -78,6 +79,9 @@ export function rightOdds(s: S): { p: number; oneIn: number; found: number; guar
  */
 export const scripted = (s: S): boolean => s.run === 'socks' && s.stats.opened.soggy < 2;
 
+/** Mostly Gloves brings its designs in one by one, in the order of the album: 6 to begin with and another every 60 left gloves. */
+export const glovesOut = (s: S) => Math.min(GLOVES.length, GLOVES_FIRST + Math.floor((s.runs.gloves?.socksFound ?? 0) / GLOVES_EVERY));
+
 // ---------------------------------------------------------------- shelf
 export const shelfCap = (s: S) => BASE_SHELF + perkSum(s, 'shelfSpace') + upgradeSum(s, 'shelfSpace');
 /** Spaces these items would use. */
@@ -104,9 +108,16 @@ export function canTake(s: S, box: ShelfBoxId | 'pity'): RefusalReason | null {
 }
 export const favouriteLimit = (s: S) => Math.floor(shelfCap(s) / 2);
 
+// ---------------------------------------------------------------- presents for Dennis
+/** The present that can be bought now or saved for, or null: too few upgrades, or he has them all. */
+export const nextKeepsake = (s: S): KeepsakeDef | null =>
+  (s.upgrades.length >= KEEPSAKES_AFTER && KEEPSAKES.find((k) => !s.keepsakes.includes(k.id))) || null;
+/** Dennis's face when nothing is going on. He is happier with two socks. */
+export const restingMood = (s: S): DennisMood => (s.runs.socks.finished ? 'happy' : 'meh');
+
 // ---------------------------------------------------------------- progress
 export function setProgress(s: S, setId: string): { have: number; of: number } {
-  const items = SETS.find((x) => x.id === setId)?.items ?? [];
+  const items = [...SETS, GLOVE_SET].find((x) => x.id === setId)?.items ?? [];
   return { have: items.filter((i) => (s.album[i] ?? 0) > 0).length, of: items.length };
 }
 /** Damp needed to go from `level` to the next one. About 10,000 in all, so most people reach 50 near the ending. */
@@ -120,8 +131,76 @@ export function seasonProgress(s: S): { level: number; damp: number; need: numbe
 export const boxesOpened = (s: S) => Object.values(s.stats.opened).reduce((a, b) => a + b, 0);
 export const popupReady = (s: S) =>
   s.settings.popups && run(s).phase === 'shelf' && boxesOpened(s) - s.popupAt >= POPUP_GAP;
+/** Every save meets the pop-ups in its own order, all of them before any comes round again. The first one is always free. */
+function popupOrder(s: S, round: number): ShopPopup[] {
+  const r = seeded(`popups ${s.createdAt} ${round}`); const list = [...POPUPS];
+  for (let i = list.length - 1; i > 0; i--) { const j = int(r, i + 1); [list[i], list[j]] = [list[j]!, list[i]!]; }
+  if (!round) list.unshift(...list.splice(list.findIndex((p) => !p.price), 1));
+  return list;
+}
 /** The pop-up to show now, if any. */
-export const popupNow = (s: S): ShopPopup | null => (popupReady(s) && POPUPS[s.stats.popupsSeen % POPUPS.length]) || null;
+export function popupNow(s: S): ShopPopup | null {
+  if (!popupReady(s)) return null;
+  const n = s.stats.popupsSeen; return popupOrder(s, Math.floor(n / POPUPS.length))[n % POPUPS.length] ?? null;
+}
+
+// ---------------------------------------------------------------- what to look forward to
+export interface Goal {
+  kind: 'box' | 'upgrade' | 'keepsake' | 'set' | 'doubling';
+  /** Box id, upgrade id, present id or set id. For 'doubling', the run. */
+  id: string;
+  /** What it is called, ready to print: "Gamer Dennis", "Damp Lunch". For 'doubling': "The odds double". */
+  name: string;
+  have: number; need: number;
+  /** What `have` and `need` count. */
+  unit: 'lint' | 'boxes' | 'pieces' | 'socks' | 'gloves';
+  left: number;
+  /** One short line: "54 lint to Gamer Dennis", "Damp Lunch, 2 of 3", "The odds double in 40 socks". */
+  text: string;
+}
+/** Sets that these items belong to and that aren't finished: "that one moved a set". Pass newly discovered ids. */
+export function setGoals(s: S, items?: readonly string[]): Goal[] {
+  return [...SETS, ...(s.run === 'gloves' ? [GLOVE_SET] : [])].filter((x) => !s.setsDone.includes(x.id) && (!items || items.some((i) => x.items.includes(i)))).flatMap((x) => {
+    const { have, of } = setProgress(s, x.id);
+    return have && have < of ? [{ kind: 'set', id: x.id, name: x.name, have, need: of, unit: 'pieces', left: of - have, text: `${x.name}, ${have} of ${of}` } satisfies Goal] : [];
+  });
+}
+/**
+ * The nearest goals, nearest first: at most one of each kind. Sets that `fresh` (newly discovered item ids) just moved come first.
+ * Things the player can already afford are not goals: see `roomReady` and `canTake`.
+ */
+export function nextGoal(s: S, fresh: readonly string[] = []): Goal[] {
+  const r = run(s); const out: Goal[] = [];
+  const nearest = (list: Goal[]) => list.sort((a, b) => a.left / a.need - b.left / b.need)[0];
+  const lint = (kind: 'box' | 'upgrade' | 'keepsake', id: string, name: string, need: number): Goal =>
+    ({ kind, id, name, have: r.lint, need, unit: 'lint', left: need - r.lint, text: `${(need - r.lint).toLocaleString('en-AU')} lint to ${name}` });
+  const boxes = (['nice', 'gamer', 'corporate'] as const).flatMap((b): Goal[] => {
+    const wait = b === 'gamer' ? updatesLeft(s) : 0; const { name } = BOXES[b]; const price = priceOf(s, b); const short = price - r.lint;
+    if (!wait) return short > 0 ? [lint('box', b, name, price)] : [];
+    const boxes = `${wait} ${wait === 1 ? 'box' : 'boxes'}`; const text = short > 0 ? `${name}: ${short.toLocaleString('en-AU')} lint and ${boxes}` : `${name} in ${wait} more ${wait === 1 ? 'box' : 'boxes'}`;
+    // Whichever is further off decides how near it is.
+    return [short / price > wait / GAMER_UPDATES ? { ...lint('box', b, name, price), text } : { kind: 'box', id: b, name, have: GAMER_UPDATES - wait, need: GAMER_UPDATES, unit: 'boxes', left: wait, text }];
+  });
+  const upgrades = UPGRADES.filter((u) => !s.upgrades.includes(u.id) && (!u.needs || s.upgrades.includes(u.needs)) && u.price > r.lint)
+    .map((u) => lint('upgrade', u.id, u.name, u.price));
+  const present = nextKeepsake(s); if (present && present.price > r.lint) upgrades.push(lint('keepsake', present.id, present.name, present.price));
+  // The cheapest one is the next one, for boxes and for the room.
+  for (const g of [boxes[0], upgrades.sort((a, b) => a.left - b.left)[0]]) if (g) out.push(g);
+  const set = nearest(setGoals(s)); if (set) out.push(set);
+  if (!r.rightFound) {
+    const t = s.run === 'gloves' ? RIGHT_GLOVE : RIGHT_SOCK; const unit = s.run === 'gloves' ? 'gloves' : 'socks';
+    const have = r.socksFound % t.doubleEvery; const left = Math.min(t.doubleEvery - have, Math.max(1, t.guaranteedAt - 1 - r.socksFound));
+    const what = r.socksFound + left >= t.guaranteedAt - 1 ? 'It’s certain' : 'The odds double';
+    out.push({ kind: 'doubling', id: s.run, name: what, have, need: have + left, unit, left, text: `${what} in ${left} ${left === 1 ? unit.slice(0, -1) : unit}` });
+  }
+  out.sort((a, b) => a.left / a.need - b.left / b.need);
+  const moved = fresh.length ? nearest(setGoals(s, fresh)) : undefined;
+  return moved ? [moved, ...out.filter((g) => g.kind !== 'set')] : out;
+}
+/** How many things for the room, or presents for Dennis, could be bought right now. */
+export const roomReady = (s: S) =>
+  UPGRADES.filter((u) => !s.upgrades.includes(u.id) && (!u.needs || s.upgrades.includes(u.needs)) && run(s).lint >= u.price).length
+  + Number(run(s).lint >= (nextKeepsake(s)?.price ?? Infinity));
 
 // ---------------------------------------------------------------- helpers for the bulk buttons. They pick; the player still presses.
 const byValue = (s: S) => (a: LootItem, b: LootItem) => itemValue(s, b) - itemValue(s, a);

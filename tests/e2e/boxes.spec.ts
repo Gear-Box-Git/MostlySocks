@@ -1,8 +1,8 @@
 /** Boxes: take, clue, raccoon, open, keep, sell. What the save says is what counts. */
 import type { Page } from '@playwright/test';
 import { ITEM } from '../../src/content';
-import { itemValue, type BoxId } from '../../src/core';
-import { button, enter, expect, now, PHONE, phase, settling, state, takeBox, test } from './game';
+import { itemValue, newGame, type BoxId } from '../../src/core';
+import { button, enter, expect, now, PHONE, phase, settling, spread, state, takeBox, test } from './game';
 import { fresh, hunt, many, player, QUICK, rich, some, step } from './seeds';
 
 const SLOW = { muted: true, music: 0, quickReveals: false, popups: false, motion: 'full' } as const;
@@ -28,7 +28,7 @@ test.describe('first run', () => {
       expect((await now(page)).tray.map((l) => l.item)).toEqual(['wet-bread']);
       const places = page.getByRole('navigation', { name: 'Places' });
       await expect(places.getByRole('button', { name: 'Album' })).toBeVisible();
-      await expect(places.getByRole('button', { name: 'Machine' })).toHaveCount(0);
+      await expect(places.getByRole('button', { name: 'Machine' })).toHaveAttribute('aria-disabled', 'true'); // its slot is there, shut
     });
   }
 });
@@ -56,7 +56,7 @@ for (const { box, name, count } of BOXES) {
     const lint = (await now(page)).lint; const s = await state(page);
     expect((await now(page)).tray.map((l) => l.uid)).toEqual(held.items.map((l) => l.uid)); // decided when taken
     if (count === 1) await button(page, 'sell').click();
-    else { await button(page, 'sellLot').click(); await page.locator('button.rv-do').click(); }
+    else { await spread(page); await button(page, 'sellLot').click(); await page.locator('button.rv-do').click(); }
     await phase(page, 'shelf');
     const worth = held.items.reduce((n, l) => n + itemValue(s, l), 0);
     expect((await now(page)).lint).toBe(lint + worth);
@@ -68,7 +68,7 @@ for (const { box, name, count } of BOXES) {
     const held = (await now(page)).box!; const had = (await now(page)).shelf.length;
     await button(page, 'open').click(); await settling(page);
     if (count === 1) await button(page, 'keep').click();
-    else { await button(page, 'keepLot').click(); await page.locator('button.rv-do').click(); }
+    else { await spread(page); await button(page, 'keepLot').click(); await page.locator('button.rv-do').click(); }
     await phase(page, 'shelf');
     const shelf = (await now(page)).shelf;
     expect(shelf).toHaveLength(had + count);
@@ -80,6 +80,7 @@ test('pity: a free box with no socks in it, and no raccoon', async ({ page, play
   await play(player({ pityBoxes: 1, lint: 0 }));
   await page.getByRole('button', { name: /take the pity box/i }).click();
   await phase(page, 'table');
+  await expect(page.getByRole('button', { name: /^(shake|sniff|lick)/i })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /raccoon|sell unopened/i })).toHaveCount(0);
   await button(page, 'open').click(); await settling(page);
   expect(['ohno', 'mum']).toContain(ITEM[(await now(page)).tray[0]!.item]!.rarity);
@@ -92,10 +93,40 @@ test('the raccoon pays what he says, without looking', async ({ page, play }) =>
   await button(page, 'askRaccoon').click();
   const sell = button(page, 'sellUnopened');
   await expect(sell).toContainText(box!.offer!.toLocaleString('en-AU'));
-  await sell.dblclick();
-  await phase(page, 'shelf');
+  await expect(async () => { if ((await now(page)).phase === 'table') await sell.dblclick({ timeout: 1000 }); expect((await now(page)).phase).toBe('shelf'); }).toPass({ intervals: [700] });
   expect((await now(page)).lint).toBe(lint + box!.offer!);
   expect((await state(page)).stats.soldUnopened).toBe(1);
+});
+
+test('a second and third tap where "Ask the raccoon" was sells nothing and opens nothing', async ({ page, play }) => {
+  await play(plain('gamer')); await takeBox(page, /gamer/i); await phase(page, 'table');
+  await page.waitForTimeout(700);
+  const open = await button(page, 'open').boundingBox();
+  const spot = (await button(page, 'askRaccoon').boundingBox())!; const at = [spot.x + spot.width / 2, spot.y + spot.height / 2] as const;
+  for (const wait of [0, 150, 200]) { await page.waitForTimeout(wait); await page.mouse.click(...at); }
+  await page.waitForTimeout(700);
+  expect((await now(page)).phase).toBe('table');
+  expect(await button(page, 'open').boundingBox()).toEqual(open); // it never moves or grows
+});
+
+test('tapping the box in the middle pokes him; only the button takes', async ({ page, play }) => {
+  await page.setViewportSize(PHONE); await play(plain('nice'));
+  const box = page.getByRole('group', { name: /boxes on the shelf/i }).getByRole('button', { name: /nice/i });
+  // A tap on the part of the neighbour that shows, as a thumb would. His neighbour's drawing must not take it.
+  await page.waitForTimeout(400); const at = (await box.boundingBox())!;
+  await page.mouse.click(Math.min(at.x + at.width * .6, PHONE.width - 20), at.y + at.height / 2); await expect(box).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(400); await box.click(); await box.click();
+  await expect.poll(async () => (await state(page)).stats.pokes).toBe(2);
+  expect(await now(page)).toMatchObject({ phase: 'shelf', lint: plain('nice').runs.socks.lint });
+  await expect(button(page, 'take')).toContainText(/take it, \d+ lint/i);
+});
+
+test('a new box comes out by itself: no pop-up in the way, and it is the one in the middle', async ({ page, play }) => {
+  const s = player({ lint: 300 }, { ...QUICK, popups: true });
+  await play({ ...s, seen: ['clue', 'raccoon'], popupAt: 0 });
+  await expect(page.getByRole('group', { name: /boxes on the shelf/i }).getByRole('button', { name: /suspiciously nice/i })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(button(page, 'take')).toContainText('100 lint');
 });
 
 test('pressing twice opens one box and takes one payment', async ({ page, play }) => {
@@ -141,7 +172,7 @@ for (const { box, name, count } of BOXES.slice(1)) {
     const { held, again } = await leaveMidway(page, name);
     expect((await now(again)).tray.map((l) => l.uid)).toEqual(held.items.map((l) => l.uid));
     await enter(again); await settling(again);
-    if (count === 1) await button(again, 'keep').click(); else { await button(again, 'keepLot').click(); await again.locator('button.rv-do').click(); }
+    if (count === 1) await button(again, 'keep').click(); else { await spread(again); await button(again, 'keepLot').click(); await again.locator('button.rv-do').click(); }
     await phase(again, 'shelf');
     expect((await now(again)).shelf.map((l) => l.uid)).toEqual(expect.arrayContaining(held.items.map((l) => l.uid)));
   });
@@ -153,7 +184,7 @@ for (const { box, name, count } of BOXES.slice(1)) {
     await page.waitForTimeout(700);
     expect(await page.locator('.hud-lint').textContent()).toBe(lint); // the HUD gives nothing away
     // One press per scene at most: the show, then anything special in it.
-    const over = count === 1 ? button(page, 'keep') : button(page, 'keepLot');
+    const over = count === 1 ? button(page, 'keep') : page.locator('.rv-do');
     await expect(async () => {
       if (!(await over.isEnabled({ timeout: 200 }).catch(() => false))) await page.keyboard.press('Escape');
       const ring = page.getByRole('button', { name: /ring her/i }); if (await ring.isVisible()) await ring.click();
@@ -191,7 +222,7 @@ test('a full shelf stops buying, but never the free box', async ({ page, play })
 
 test('ten things: choose which stay', async ({ page, play }) => {
   await play(step(plain('gamer'), { type: 'take', box: 'gamer' }, { type: 'open' }, { type: 'revealDone' }));
-  await settling(page);
+  await spread(page);
   await button(page, 'keepLot').click();
   const cards = page.getByRole('group', { name: /loot/i }).getByRole('button', { pressed: true, name: /keeping/i });
   await expect(cards).toHaveCount(10);
@@ -200,4 +231,110 @@ test('ten things: choose which stay', async ({ page, play }) => {
   const had = (await now(page)).shelf.length;
   await page.locator('button.rv-do').click(); await phase(page, 'shelf');
   expect((await now(page)).shelf).toHaveLength(had + 8);
+});
+
+/** A sealed box with exactly these things in it. */
+const holding = (type: BoxId, items: string[], patch: Parameters<typeof player>[0] = {}, extra: Partial<ReturnType<typeof player>> = {}) => {
+  const s = player(patch); let uid = s.nextUid;
+  Object.assign(s, extra, { nextUid: uid + items.length + 1 });
+  Object.assign(s.runs.socks, { phase: 'table', box: { uid: uid++, type, paid: 0, items: items.map((item) => ({ uid: uid++, item, mult: 1 })), right: false, lickIndex: 0, offer: null, idea: null, clues: [] } });
+  return s;
+};
+
+test('the way on from one thing: sell, even when it is new, but never an Oh no or a mum', async ({ page, play }) => {
+  await play(holding('soggy', ['argyle-left'])); await button(page, 'open').click(); await settling(page);
+  await expect(page.getByText('The album has it. Safe to sell.')).toBeVisible();
+  await expect(button(page, 'next')).toHaveText('Sell and take the 100 lint box');
+  await expect(button(page, 'next')).toBeFocused();
+});
+for (const [item, words] of [['other-dennis', 'Keep and take the 100 lint box'], ['pigeon-law', 'Keep and take the 100 lint box']] as const) {
+  test(`${item} is kept`, async ({ page, play }) => {
+    const id = item;
+    await play(holding('soggy', [id])); await button(page, 'open').click(); await settling(page);
+    await expect(button(page, 'next')).toHaveText(words);
+    await button(page, 'next').click(); await phase(page, 'table');
+    expect((await now(page)).shelf.map((l) => l.item)).toContain(id);
+  });
+}
+test('when another costs too much, the way on is the free box', async ({ page, play }) => {
+  await play(holding('nice', ['argyle-left'], { lint: 60 })); await button(page, 'open').click(); await settling(page);
+  await expect(button(page, 'next')).toHaveText('Sell and take the free box');
+  await expect(page.getByText('38 lint short of another 100 box')).toBeVisible();
+  await button(page, 'next').click(); await phase(page, 'table');
+  expect((await now(page)).box!.type).toBe('soggy');
+});
+test('a waiting pity box is next', async ({ page, play }) => {
+  await play(holding('soggy', ['argyle-left'], { pityBoxes: 1 })); await button(page, 'open').click(); await settling(page);
+  await button(page, 'next').click(); await phase(page, 'table');
+  expect((await now(page)).box!.type).toBe('pity');
+});
+test('ten things: new ones, favourites and mums stay, spares go', async ({ page, play }) => {
+  await play(holding('gamer', ['plain-left', 'plain-left', 'argyle-left', 'argyle-left', 'wet-bread', 'pigeon-law', 'pigeon-law', 'wet-bread', 'plain-left', 'plain-left']));
+  await button(page, 'open').click(); await settling(page);
+  await expect(page.getByRole('heading', { name: 'What stays?' })).toBeVisible();
+  await page.locator('.rv-do').click(); await phase(page, 'shelf');
+  // The season pass may have dropped a sock on the shelf too.
+  expect((await now(page)).shelf.filter((l) => l.uid <= 1010).map((l) => l.item).sort()).toEqual(['argyle-left', 'pigeon-law', 'pigeon-law']);
+});
+test('nothing new, or a laundry basket: one press', async ({ page, play }) => {
+  await play(holding('gamer', Array(10).fill('plain-left'))); await button(page, 'open').click(); await settling(page);
+  await expect(page.getByText('7 others')).toBeVisible();
+  await expect(page.locator('#announce')).toContainText('10 items: Left sock 10.');
+  await button(page, 'next').click(); await phase(page, 'table');
+  expect((await now(page)).shelf.filter((l) => l.uid <= 1010)).toHaveLength(0);
+});
+
+test('selling pays for a box still in its paper: green sells, goes back and unwraps it', async ({ page, play }) => {
+  const s = holding('soggy', ['other-dennis'], { lint: 62 }); s.seen = s.seen.filter((k) => !k.startsWith('box-')); s.stats.opened.nice = 0;
+  await play(s); await button(page, 'open').click(); await settling(page);
+  await expect(button(page, 'next')).toHaveText('Sell for 150 and see what’s behind him');
+  await button(page, 'next').click(); await phase(page, 'shelf');
+  await expect(page.getByRole('group', { name: /boxes on the shelf/i }).getByRole('button', { name: /suspiciously nice/i })).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'take')).toContainText('100 lint');
+});
+test('a new thing out of ten has its story told, and so does the card in focus', async ({ page, play }) => {
+  await play(holding('gamer', [...Array(9).fill('plain-left'), 'argyle-left'])); await button(page, 'open').click(); await settling(page);
+  await expect(page.locator('.rv-about')).toContainText(ITEM['argyle-left']!.blurb);
+  await page.locator('.rv-pick-main', { hasText: ITEM['plain-left']!.name }).first().focus();
+  await expect(page.locator('.rv-about')).toContainText(ITEM['plain-left']!.blurb);
+});
+test('holding a card skips, and letting go flips nothing', async ({ page, play }) => {
+  const s = plain('gamer'); await play({ ...s, settings: { ...s.settings, ...SLOW } });
+  await takeBox(page, /gamer/i); await phase(page, 'table'); await button(page, 'open').click();
+  const card = page.locator('.rv-flip').nth(4); await expect(card).toBeVisible(); await page.waitForTimeout(900);
+  await card.click(); await page.waitForTimeout(700); await expect(page.locator('.rv-flip.is-up')).toHaveCount(1); // a tap still flips
+  const at = (await page.locator('.rv-flip').nth(1).boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2); await page.mouse.down(); await page.waitForTimeout(600);
+  await expect(page.locator('.rv-tens')).toHaveCount(0); await page.mouse.up();
+  await page.waitForTimeout(300); expect((await now(page)).phase).toBe('loot');
+});
+test('Call your mum can be shared as a picture', async ({ page, play }) => {
+  const s = holding('soggy', ['pigeon-law']); await play({ ...s, settings: { ...s.settings, ...SLOW } });
+  await button(page, 'open').click(); await phase(page, 'loot');
+  const share = page.getByRole('button', { name: 'Share the picture' });
+  await expect(async () => { if (!(await share.isVisible())) await page.keyboard.press('Escape'); await expect(share).toBeVisible({ timeout: 600 }); }).toPass();
+  await page.waitForTimeout(600); const file = page.waitForEvent('download'); await share.click(); await file;
+  await expect(page.locator('.rv-said')).toHaveText('Picture saved with your downloads.');
+});
+test('pressing only the bright button, from nothing, buys boxes and unwraps them', async ({ page, play }) => {
+  test.setTimeout(240_000);
+  // Seed 3 is an ordinary start. The unit test plays forty of these through to Corporate; this one checks that the screens agree.
+  const s = newGame(3, 0); await play({ ...s, settings: { ...s.settings, ...QUICK } });
+  const opened = async () => (await state(page)).stats.opened;
+  for (let i = 0; i < 260 && !(await opened()).nice; i++) {
+    const go = page.locator('main .btn-lime:not([aria-disabled=true])').last();
+    if (await go.isVisible().catch(() => false)) await go.click({ timeout: 1500 }).catch(() => {});
+    await page.waitForTimeout(480);
+  }
+  expect((await opened()).nice).toBeGreaterThan(0);
+  expect((await state(page)).seen).toContain('box-nice');
+});
+test('the HUD keeps the bottom of an Idea to itself until he has been taken home', async ({ page, play }) => {
+  const s = player({ lint: 60 }); Object.assign(s.runs.socks, { phase: 'idea', idea: { depth: 9, status: 'choosing', survives: Array(9).fill(true) } });
+  await play(s); const lint = page.locator('.hud-lint'); await expect(lint).toContainText('60');
+  await page.getByRole('button', { name: /one deeper/i }).click();
+  await expect.poll(async () => (await now(page)).lint).toBeGreaterThan(1000);
+  await expect(lint).toHaveText(/60$/);
+  const home = page.getByRole('button', { name: /take him home/i }); await expect(home).toBeVisible(); await expect(lint).toHaveText(/60$/);
+  await page.waitForTimeout(800); await home.click(); await phase(page, 'shelf'); await expect(lint).not.toHaveText(/60$/);
 });
