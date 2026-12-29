@@ -1,0 +1,40 @@
+# Push a tag such as v1.0.0 to publish the download. See docs/RELEASING.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The very files the tests passed on, not a second build of them.
+      - uses: actions/download-artifact@v8
+        with:
+          name: mostly-socks-offline
+          path: release
+      - run: node scripts/check-release.mjs --tag "$GITHUB_REF_NAME" --notes notes.md
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=(); case "$GITHUB_REF_NAME" in *-*) pre=(--prerelease);; esac
+          gh release create "$GITHUB_REF_NAME" release/*.zip release/*.html release/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Mostly Socks ${GITHUB_REF_NAME#v}" --notes-file notes.md "${pre[@]}"

@@ -1,6 +1,6 @@
 import { POPUPS, SETS, UPGRADES } from '../content';
 import { isRight, rarityOf } from './items';
-import { BASE_SHELF, BOXES, IDEA, OFFER, PITY_LIMIT, RARITY, RIGHT_GLOVE, RIGHT_SOCK } from './tables';
+import { BASE_SHELF, BOXES, IDEA, OFFER, GAMER_UPDATES, PITY_LIMIT, RARITY, RIGHT_GLOVE, RIGHT_SOCK } from './tables';
 import type {
   BoxId, GameState, LootItem, PerkKind, Rarity, RefusalReason, RunId, RunState, ShelfBoxId, ShopPopup, UpgradeEffect,
 } from './types';
@@ -91,11 +91,14 @@ export const shelfUsed = (s: S) => spaceFor(s, run(s).shelf);
 export const fits = (s: S, more: readonly LootItem[], shelf: readonly LootItem[] = run(s).shelf) =>
   spaceFor(s, [...shelf, ...more]) <= Math.max(shelfCap(s), spaceFor(s, shelf));
 
+/** Boxes still to open before Gamer Dennis has finished installing. */
+export const updatesLeft = (s: S) => (s.run === 'gloves' || s.stats.opened.gamer ? 0 : Math.max(0, GAMER_UPDATES - boxesOpened(s)));
 export function canTake(s: S, box: ShelfBoxId | 'pity'): RefusalReason | null {
   const r = run(s);
   if (r.phase !== 'shelf') return 'phase';
   if (box === 'soggy') return null;
   if (box === 'pity') return r.pityBoxes > 0 ? null : 'locked';
+  if (box === 'gamer' && updatesLeft(s) > 0) return 'locked';
   if (r.lint < priceOf(s, box)) return 'lint';
   return shelfUsed(s) > shelfCap(s) * 0.9 ? 'shelf-full' : null;
 }

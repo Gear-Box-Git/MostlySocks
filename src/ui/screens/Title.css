@@ -1,0 +1,48 @@
+.title{position:absolute;inset:0;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;background:var(--yellow)}
+.title-logo{grid-row:1;grid-column:1;width:min(86vw,50vh,460px);margin-top:calc(14px + var(--safe-t));z-index:3;animation:title-drop .7s cubic-bezier(.2,1.5,.5,1) both}
+.title-logo svg{width:100%;height:auto}
+.title-scene{grid-row:2;grid-column:1;width:100%;position:relative;container-type:size;z-index:1}
+.title-floor{position:absolute;left:0;right:0;bottom:0;height:34%;z-index:0}.title-floor svg{width:100%;height:100%}
+.title-foot{grid-row:3;grid-column:1;z-index:4;width:min(100%,460px);padding:6px 20px calc(14px + var(--safe-b));display:grid;gap:10px;text-align:center}
+.title-play .btn-face{min-height:66px;font-size:1.8rem;animation:title-invite 3.2s ease-in-out infinite}
+.title-links{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.title-link .btn-face{padding:8px 6px;font-size:1rem;gap:6px;width:100%;height:100%;flex-wrap:nowrap}
+.title-small{color:var(--cream);font-size:.88rem;font-weight:700;line-height:1.35}.title-small span{white-space:nowrap}
+.title-problem{background:var(--cream);border:4px solid #c9241b;border-radius:14px;padding:10px 12px;text-align:left;display:grid;font-size:.92rem;line-height:1.35}.title-problem b{font:400 1.05rem/1.2 var(--display)}
+/* cast */
+.title-cast{--w:min(74cqw,112cqh);position:absolute;inset:0}
+.title-cast>*{position:absolute}
+.title-dennis{left:50%;bottom:0;width:var(--w);margin-left:calc(var(--w)/-2);animation:title-land .7s .1s cubic-bezier(.2,1.5,.5,1) both;transform-origin:50% 94%}
+.title-poke{position:relative;display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation}.title-poke>span{display:block;transform-origin:50% 94%}
+.title-pigeon{width:calc(var(--w)*.46);left:calc(50% - var(--w)*.86);bottom:1%;animation:title-bob 2.6s ease-in-out infinite;transform-origin:50% 95%}
+.title-coon{isolation:isolate;width:calc(var(--w)*.33);left:calc(50% + var(--w)*.45);bottom:1%}
+.title-ladder{position:absolute;width:100%;z-index:-1;left:26%;top:-52%;rotate:14deg}
+.title-bread,.title-potato{position:absolute;width:24%;top:12%;animation:title-float 3.4s ease-in-out infinite}
+.title-bread{left:-10%}.title-potato{right:-9%;animation-delay:-1.6s;top:16%}
+.title-flights{position:absolute;left:50%;top:26%}
+.title-flights i{position:absolute;width:calc(var(--w)*.2);margin:calc(var(--w)*-.1);opacity:0;animation:title-fly 9.1s linear infinite}
+.title-burst i{animation:title-fly 1.5s ease-out 1 both}
+.title-socks{position:absolute;inset:-38cqh 0 12cqh}
+.title-sock{position:absolute;width:calc(clamp(52px,min(20cqw,24cqh),150px)*var(--k));translate:-50% -10%;animation:title-float 4.2s ease-in-out infinite}.title-sock>span{display:block}
+.title-say{position:absolute;left:0;right:0;bottom:calc(min(74cqw,112cqh)*.7);display:grid;justify-items:center;padding:0 16px;z-index:5}
+@keyframes title-fly{0%{transform:translate(0,0) scale(.2) rotate(0);opacity:0}4%{opacity:1}60%{opacity:1}100%{transform:translate(var(--x),-120cqh) scale(1.15) rotate(var(--t));opacity:1}}
+@keyframes title-float{50%{transform:translateY(-9px) rotate(5deg)}}
+@keyframes title-bob{0%,60%,100%{transform:none}70%{transform:rotate(5deg)}80%{transform:rotate(-2deg)}}
+@keyframes title-invite{0%,86%,100%{transform:none}90%{transform:scale(1.04,.95)}95%{transform:scale(.98,1.04)}}
+@keyframes title-drop{from{transform:translateY(-130%) rotate(-6deg)}}
+@keyframes title-land{from{transform:translateY(60%) scale(1.2,.5)}}
+/* phone portrait: Dennis fills the width and the socks fill the sky above him */
+@media (max-aspect-ratio:4/5){.title-cast{--w:min(80cqw,84cqh)}
+.title-dennis{bottom:6%}.title-pigeon{z-index:2;left:calc(50% - var(--w)*.62);width:calc(var(--w)*.42);bottom:-3%}.title-coon{left:calc(50% + var(--w)*.31);width:calc(var(--w)*.29);bottom:-1%}
+.title-bread{left:-9%;top:-14%}.title-potato{right:-8%;top:-10%}
+.title-socks{inset:-4cqh 0 calc(min(80cqw,84cqh)*.42)}.title-say{bottom:calc(min(80cqw,84cqh)*.76)}
+.title-link .btn-face{flex-direction:column;gap:2px;font-size:.95rem}}
+/* landscape phone: words left, chaos right */
+@media (max-height:519px) and (orientation:landscape){
+.title{grid-template-columns:minmax(300px,42%) 1fr;grid-template-rows:auto 1fr}
+.title-logo{width:min(34vw,44vh*1.9);margin-top:10px}
+.title-foot{grid-row:2;align-content:end;padding-bottom:calc(8px + var(--safe-b));gap:8px}
+.title-scene{grid-row:1/-1;grid-column:2}.title-cast{--w:min(62cqw,84cqh);bottom:7cqh}.title-socks{inset:2cqh 0 20cqh}
+.title-play .btn-face{min-height:54px;font-size:1.5rem}.title-floor{height:46%}.title-link .btn-face{font-size:.9rem;flex-direction:column;gap:0;padding:4px}
+.title-sock{width:calc(15cqh*var(--k))}}
+@media (min-width:860px) and (min-height:520px){.title-foot{padding-bottom:22px}.title-floor{height:36%}}
+@media (max-height:600px) and (orientation:portrait){.title-floor{height:40%}.title-link .btn-face{min-height:44px;padding:4px}.title-logo{width:62vw}.title-play .btn-face{min-height:56px;font-size:1.5rem}.title-foot{gap:7px;padding-bottom:8px}.title-small{font-size:.8rem}}

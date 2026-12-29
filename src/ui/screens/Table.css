@@ -1,0 +1,73 @@
+.table{position:absolute;inset:0;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--night);color:var(--cream)}
+.table-title{position:absolute;z-index:4;left:16px;top:10px;font-size:1.05rem;color:var(--cream);display:flex;flex-wrap:wrap;gap:3px 8px;align-items:baseline;background:var(--night);padding:3px 8px;border-radius:8px}.table-title small{font:800 .85rem/1 var(--body)}.table-title .table-always{color:var(--yellow)}
+.table-scene{container-type:size;position:relative;min-height:0}
+.table-top{position:absolute;left:0;right:0;bottom:0;height:16%;background:#142b52}
+.table-dennis{--w:min(76cqw,72cqh);position:absolute;left:50%;bottom:2%;width:var(--w);margin-left:calc(var(--w)/-2)}
+.table-dennis.is-sold{animation:table-sold .62s ease-in both}
+.table-flaps{display:block;position:relative;transform-origin:50% 94%}
+.table-poke{position:relative;display:block;width:100%;border:0;padding:0;background:none;cursor:pointer;touch-action:manipulation}
+.table-body{display:block;transform-origin:50% 94%}
+.table-light{position:absolute;left:0;width:100%;bottom:78.500%;height:120cqh;animation:a-glow 2.4s ease-in-out infinite;max-width:none}
+.table-hand{position:absolute;width:32%;left:-7%;bottom:14%;rotate:-14deg}.table-hand svg{animation:table-poke 2.2s ease-in-out infinite}
+/* stickers */
+.table-slap{position:absolute;z-index:3;rotate:var(--tilt);max-width:46cqw;animation:table-slap .3s cubic-bezier(.3,1.5,.5,1) both;pointer-events:none}
+.table-slap>div{background:var(--cream);color:var(--ink);border-radius:9px;padding:8px 13px;display:grid;gap:1px}.table-slap.is-good>div{background:var(--lime)}
+.table-slap b{font:400 1.25rem/1.15 var(--display);white-space:nowrap}.table-slap .rarity{white-space:nowrap}.table-slap span{font-size:.84rem;font-weight:800;line-height:1.25}.table-slap i{font-style:normal}
+.table-slap .rarity b{font-size:1rem}
+.table-slap-l{left:8px;bottom:calc(min(76cqw,72cqh)*.74)}.table-slap-r{right:8px;bottom:calc(min(76cqw,72cqh)*.66)}.table-slap-b{left:28cqw;bottom:calc(min(76cqw,72cqh)*.74 + 92px)}
+.table-slap-late{animation-delay:.25s}
+.table-say{position:absolute;z-index:4;top:48px;left:12px;right:12px;display:grid;grid-template-columns:100%;justify-items:center;pointer-events:none}
+/* nose, whiffs, tongue */
+.table-nose{position:absolute;width:44%;left:-24%;top:20%;animation:table-nose 1s ease-in-out both}
+.table-whiff{position:absolute;width:46%;left:14%;top:12%}.table-whiffs path{animation:table-whiff 1s linear both}
+.table-lick{position:absolute;z-index:3;left:50%;bottom:0;width:calc(min(76cqw,72cqh)*.36);margin-left:calc(min(76cqw,72cqh)*-.2);animation:table-lick .95s cubic-bezier(.4,0,.3,1) both}
+/* On phones the clue buttons make way for the raccoon once they are spent. The stickers keep the results. */
+@media (max-width:859px),(max-height:519px){.has-coon.is-spent .table-clues{display:none}}
+/* controls */
+.table-foot{position:relative;z-index:5;background:#142b52;padding:0 14px 12px;display:grid;gap:10px}
+.table-hint{text-align:center;font:400 1.1rem/1.25 var(--display);color:var(--yellow)}
+.table-clues{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.table-left{grid-column:1/-1;font-size:.92rem;text-align:center}.table-left b{font:400 1.15rem/1 var(--display);color:var(--yellow)}
+.table-clue{border:0;padding:0;background:none;color:var(--ink);cursor:pointer;min-height:76px;touch-action:manipulation}
+.table-clue:only-of-type{grid-column:1/-1;min-height:64px}
+.table-clue>span{display:grid;align-content:center;gap:3px;height:100%;border-radius:12px;background:#a9b9dc;padding:8px 6px;box-shadow:0 5px 0 #0c1d3a;transition:transform .08s}
+.table-clue:active:not([aria-disabled])>span{transform:translateY(5px)}
+.table-clue b{font:400 1.25rem/1.1 var(--display)}.table-clue small{font-size:.8rem;font-weight:800;line-height:1.2}.table-clue kbd{display:none}
+.table-clue.is-used>span{background:var(--pink);box-shadow:none;transform:translateY(3px)}
+.table-clue.is-out{cursor:default}.table-clue.is-out>span{background:#5c719e;color:#fff;box-shadow:none;transform:translateY(3px)}
+.table-actions{display:flex;gap:10px}.table-open{flex:1.15;display:grid}.table-open .btn-face{height:100%;font-size:1.6rem;padding-inline:12px}.table-sell{flex:1}.table-sell .btn-face{height:100%;padding:8px 10px;font-size:1.02rem}
+.table-coon{position:relative;display:flex;align-items:center;min-height:72px;margin-top:-26px;padding-top:4px;animation:table-in .5s cubic-bezier(.2,1.3,.5,1) both}
+.table-offer{flex:1;background:var(--cream);color:var(--ink);border-radius:14px;padding:8px 14px;display:grid;gap:1px;margin-right:104px}
+.table-offer strong{font:400 1.35rem/1.15 var(--display)}.table-offer span{font-size:.84rem;font-weight:800;line-height:1.25}.table-offer em{font-size:.86rem;line-height:1.25;color:#1f4f7a;font-weight:700}
+.table-raccoon{position:absolute;right:0;bottom:-6px;width:96px}
+.is-leaving{animation:table-off .62s ease-in both}.is-backing .table-raccoon{animation:table-back 1.6s .5s ease-out both}
+@keyframes table-slap{from{transform:scale(2.1) rotate(9deg);opacity:0}60%{opacity:1}}
+@keyframes table-poke{0%,55%,100%{transform:none}70%{transform:translateX(16%)}80%{transform:translateX(6%)}}
+@keyframes table-nose{0%{transform:translateX(-160%)}22%,45%{transform:none}33%{transform:scale(1.09,.95)}58%{transform:scale(1.14,.92)}72%{transform:none}100%{transform:translateX(-170%)}}
+@keyframes table-whiff{0%,14%{opacity:0;transform:translateX(50%)}30%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translateX(-60%)}}
+@keyframes table-lick{0%{transform:translateY(105%)}25%{transform:translateY(62%)}62%{transform:translateY(12%) rotate(4deg)}78%{transform:translateY(14%) rotate(2deg)}100%{transform:translateY(105%)}}
+@keyframes table-in{from{transform:translateX(105%)}}
+@keyframes table-off{to{transform:translateX(120%)}}
+@keyframes table-sold{25%{transform:translateX(-4%) rotate(-3deg)}100%{transform:translateX(120vw) rotate(8deg)}}
+@keyframes table-back{from{transform:none}to{transform:translateX(34%) scale(.94)}}
+@media (max-height:640px) and (orientation:portrait){.table-title{top:4px;left:8px;font-size:.95rem}.table-say{top:32px}.table-foot{gap:7px;padding:0 10px 8px}.table-clue{min-height:62px}.table-clue>span{padding:5px 4px;gap:1px}.table-clue b{font-size:1.05rem}.table-clue small{font-size:.75rem;line-height:1.12}.table-left{font-size:.82rem}.table-hint{font-size:.95rem}
+.table-offer{padding:5px 10px;margin-right:82px}.table-offer strong{font-size:1.1rem}.table-offer span,.table-offer em{font-size:.77rem;line-height:1.18}.table-raccoon{width:78px}.table-coon{min-height:56px;margin-top:-18px}
+.table-open .btn-face{min-height:50px;font-size:1.35rem;padding-block:4px}.table-sell .btn-face{font-size:.92rem;padding:4px 8px}.table-slap>div{padding:5px 9px}.table-slap b{font-size:1.02rem}.table-slap span{font-size:.76rem}.table-slap-b{bottom:calc(min(76cqw,72cqh)*.74 + 66px)}.table-slap .rarity b{font-size:.9rem}.table-say .says{font-size:.88rem;padding:6px 12px}}
+@media (max-height:519px) and (orientation:landscape){.table-dennis{--w:min(58cqw,84cqh)}.table-slap-l{bottom:52%}.table-slap-r{bottom:46%}.table-slap-b{left:6px;right:auto;bottom:6%}.table-slap{max-width:38cqw}.table{grid-template-columns:1fr minmax(380px,47%);grid-template-rows:minmax(0,1fr)}.table-foot{align-content:center;gap:8px;padding:8px 12px}.table-title{top:6px;left:8px;font-size:.95rem}.table-say{top:34px}
+.table-coon{margin-top:0;min-height:66px}.table-offer{padding:5px 12px;margin-right:78px}.table-offer strong{font-size:1.15rem}.table-offer span,.table-offer em{font-size:.78rem;line-height:1.18}.table-raccoon{width:70px;bottom:-14px}.table-clue{min-height:62px}.table-clue>span{padding:4px}.table-clue b{font-size:1.1rem}.table-clue small{font-size:.77rem;line-height:1.15}.table-left{font-size:.82rem}
+.table-open .btn-face{min-height:50px;font-size:1.4rem;padding-block:4px}.table-sell .btn-face{font-size:.95rem;padding:4px 8px}.table-slap b{font-size:1.05rem}.table-slap span{font-size:.77rem}.table-slap>div{padding:5px 9px}}
+@media (min-width:860px) and (min-height:520px){.table-title{left:28px;top:20px;font-size:1.6rem}.table-title small{font-size:1rem}
+.table-dennis{--w:min(52cqw,98cqh);bottom:1%}.table-slap{max-width:26cqw}.table-slap>div{padding:12px 20px}.table-slap b{font-size:1.9rem}.table-slap span{font-size:1.05rem}.table-slap .rarity b{font-size:1.2rem}
+.table-slap-l{left:auto;right:calc(50% + min(52cqw,98cqh)*.36);top:36%}.table-slap-r{right:auto;left:calc(50% + min(52cqw,98cqh)*.36);top:32%}.table-slap-b{left:auto;right:calc(50% + min(52cqw,98cqh)*.36);bottom:12%}
+.table-lick{width:calc(min(52cqw,98cqh)*.36);margin-left:calc(min(52cqw,98cqh)*-.2)}
+.table-say{top:20px}.table-say .says{font-size:1.15rem}.table-hand{left:-26%;width:30%}
+.table-foot{padding:14px 28px 24px;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:8px 24px;align-items:end}.table-hint{grid-column:1/-1;font-size:1.3rem}.table-clues{gap:10px 12px}.table-left{text-align:left;font-size:1.05rem}
+.table-clue{min-height:84px}.table-clue b{font-size:1.5rem}.table-clue small{font-size:.95rem}.table-clue kbd{display:inline-block;margin-left:8px;font:800 .85rem/1 var(--body);background:var(--cream);color:var(--ink);border-radius:5px;padding:3px 7px;vertical-align:3px}
+.table-clue:active:not([aria-disabled])>span{transform:translateY(5px)}
+.table-actions{height:84px}.table-actions .btn{height:100%}.table-open{flex:1}.table-open .btn-face{font-size:1.9rem}.table-sell .btn-face{font-size:1.15rem}
+.no-clues .table-foot{grid-template-columns:minmax(0,420px);justify-content:center}
+.table-coon{position:absolute;right:28px;bottom:calc(100% + 6px);margin:0;padding:0;width:min(33%,420px);display:block}.table-offer{margin:0 90px 0 0;padding:14px 20px;position:relative;bottom:120px}.table-offer strong{font-size:1.7rem}.table-offer span{font-size:1rem}.table-offer em{font-size:1rem}.table-raccoon{width:150px;bottom:-24px}}
+.table-nice .table-title{display:grid}.table-sell .btn-face{align-content:center}
+.table-nowrap{white-space:nowrap}
+/* A result always sits over the chatter about it. */
+.table-slap{z-index:5}
+@media (max-height:519px) and (orientation:landscape){.table-say{top:4px}.table-say .says{font-size:.84rem;padding:5px 12px;max-width:40ch}}

@@ -12,6 +12,7 @@ build and the offline download (one HTML file) come from the same source. All ar
 - **Right sock:** each left sock rolled from a normal box has the live chance (1 in 10,000,000, doubling every 500 found, certain on the 9,000th). It replaces that sock and is revealed last. Daily and gift items never contain it, and those screens say so.
 - **Multiplier:** loot remembers its box's multiplier, so an item is worth `value x mult x (1 + sellBonus)`, rounded. The Regret Machine's result takes the LOWEST multiplier fed in. No action can be repeated for unlimited lint.
 - **Shelf:** 60 spaces for kept loot. Taking a bought box is refused when the shelf is over 90% full or lint is short; Soggy and pity are always allowed. Settling the tray is refused only if the kept part does not fit. Favourites can use at most half the shelf, so there is always room.
+- **Gamer updates:** Gamer Dennis unwraps after 70 boxes, one "update" per box opened. Without this one lucky early find skips the shelf at five minutes. It counts boxes, never time, and the shelf says so.
 - **Gift codes** make a copy worth 0 lint that can't be traded. Each code works once per save.
 - **Season damp:** one per item opened. Levels are real up to 50. The "of 900" is the joke, and the credits of the pass say so.
 - **Popup lint gifts** are small and pop-ups are rate limited by boxes opened, never by a clock.
