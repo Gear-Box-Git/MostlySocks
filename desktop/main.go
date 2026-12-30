@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"unsafe"
 
 	"github.com/jchv/go-webview2"
 	"github.com/jchv/go-webview2/webviewloader"
@@ -38,19 +39,40 @@ func main() {
 		browser(address)
 		return
 	}
+	width, height, scale := size()
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		DataPath:      filepath.Join(home, "save"),
 		AutoFocus:     true,
-		WindowOptions: webview2.WindowOptions{Title: title, Width: 1180, Height: 820, IconId: 1, Center: true},
+		WindowOptions: webview2.WindowOptions{Title: title, Width: width, Height: height, IconId: 1, Center: true},
 	})
 	if w == nil {
 		browser(address)
 		return
 	}
 	defer w.Destroy()
-	w.SetSize(360, 480, webview2.HintMin)
+	w.SetSize(360*scale/100, 480*scale/100, webview2.HintMin)
 	w.Navigate(address)
 	w.Run()
+}
+
+var user32 = windows.NewLazySystemDLL("user32.dll")
+
+// size is a comfortable window for this screen, in real pixels, and the display scale in percent.
+// The window is centred on the whole screen, so what the taskbar takes is left free on both sides.
+func size() (width, height uint, scale int) {
+	scale = 100
+	if dpi := user32.NewProc("GetDpiForSystem"); dpi.Find() == nil { // Windows 10 and later
+		if v, _, _ := dpi.Call(); v > 0 {
+			scale = int(v) * 100 / 96
+		}
+	}
+	metric := func(i uintptr) int { v, _, _ := user32.NewProc("GetSystemMetrics").Call(i); return int(int32(v)) }
+	screenW, screenH := metric(0), metric(1)
+	free := struct{ left, top, right, bottom int32 }{0, 0, int32(screenW), int32(screenH)}
+	const getWorkArea = 0x30
+	_, _, _ = user32.NewProc("SystemParametersInfoW").Call(getWorkArea, 0, uintptr(unsafe.Pointer(&free)), 0)
+	fit := func(want, screen, room int) uint { return uint(max(320, min(want*scale/100, 2*room-screen))) }
+	return fit(1180, screenW, int(free.right-free.left)), fit(820, screenH, int(free.bottom-free.top)), scale
 }
 
 // put writes the page unless this very version is there already, so a second window does not disturb the first.

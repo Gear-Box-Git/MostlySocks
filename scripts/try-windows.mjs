@@ -27,10 +27,14 @@ function picture(name) {
     $m=New-Object IO.MemoryStream; (New-Object Drawing.Bitmap $b,([int]($s.Width*0.7)),([int]($s.Height*0.7))).Save($m,[Drawing.Imaging.ImageFormat]::Jpeg); [Convert]::ToBase64String($m.ToArray())`)}`);
 }
 
+// Lets the test look inside. Windows ignores the environment variable for this when the test runs as administrator, so it is a policy, for this app's name only.
+const POLICY = 'HKLM:\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
+ps(`New-Item -Force -Path '${POLICY}' | Out-Null; Set-ItemProperty -Path '${POLICY}' -Name 'Mostly Socks.exe' -Value '--remote-debugging-port=${PORT}'`);
+
 const problems = [];
 async function open() {
   const app = spawn(join(dir, 'Mostly Socks.exe'), { stdio: 'ignore',
-    env: { ...process.env, LOCALAPPDATA: local, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` } });
+    env: { ...process.env, LOCALAPPDATA: local } });
   let ended = false; const end = new Promise((ok) => { app.on('exit', (code) => { ended = true; ok(code); }); });
   let browser;
   for (let i = 0; !browser && i < 60; i++) {
@@ -60,6 +64,10 @@ const save = (page) => page.evaluate((k) => localStorage.getItem(k), KEY);
 
 let game = await open();
 assert.equal(ps(`(Get-Process -Id ${game.app.pid}).MainWindowTitle`), 'Mostly Socks');
+const [x, y, right, bottom, areaRight, areaBottom] = ps(`Add-Type -AssemblyName System.Windows.Forms; Add-Type 'using System; using System.Runtime.InteropServices; public struct R { public int L, T, X, Y; }
+  public class W { [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); }'; $r = New-Object R; [W]::GetWindowRect((Get-Process -Id ${game.app.pid}).MainWindowHandle, [ref]$r) | Out-Null;
+  $a = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea; "$($r.L) $($r.T) $($r.X) $($r.Y) $($a.Right) $($a.Bottom)"`).split(' ').map(Number);
+assert(x >= 0 && y >= 0 && right <= areaRight && bottom <= areaBottom, `the window is partly off the screen: ${[x, y, right, bottom]} of ${[areaRight, areaBottom]}`);
 assert.match(game.page.url(), /^file:\/\/\/.*\/game\.html$/);
 await wait(1000);
 picture('desktop');
@@ -82,5 +90,6 @@ assert.deepEqual(facts(kept), facts(played), 'the save after reopening is not th
 await game.page.screenshot({ path: join(shots, 'reopened.png') });
 await game.close();
 assert.deepEqual(problems, [], 'errors, or requests to somewhere else');
+ps(`Remove-ItemProperty -Path '${POLICY}' -Name 'Mostly Socks.exe'`);
 rmSync(dir, { recursive: true, force: true });
 console.log(`The Windows app opens, plays, closes and keeps its save. Page ${size.join(' x ')}, WebView2 save ${played.length} characters.`);
