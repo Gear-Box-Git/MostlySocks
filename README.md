@@ -91,6 +91,7 @@ npm run sim         # how long everything takes, over thousands of pretend playe
 | `src/audio/` | Every sound, made as you hear it |
 | `src/app/`, `src/ui/` | Saving, and the screens |
 | `tests/unit/`, `tests/e2e/` | Rules tests, browser tests |
+| `desktop/` | The Windows app: the download in a window of its own. `node scripts/build-windows.mjs` builds it, with Go |
 | `scripts/` | The offline download, release checks, icons, screenshots |
 | `docs/` | [Brief](docs/BRIEF.md), [architecture](docs/ARCHITECTURE.md), [testing](docs/TESTING.md), [releasing](docs/RELEASING.md) |
 

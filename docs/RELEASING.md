@@ -17,7 +17,8 @@ artifact. **Pages** builds, tests the essentials again and deploys `dist/`.
 3. If the dependencies changed, bring the versions and licences in `NOTICES.md` up to date.
 4. `npm run build && node scripts/shots.mjs` retakes the screenshots. Look at them.
 5. `npm test && npm run test:e2e && node scripts/check-release.mjs --tag v1.0.0`
-6. Merge to `main`, then tag that commit `v1.0.0` and push the tag.
+6. Merge to `main`, then tag that commit `v1.0.0` and push the tag. Or publish a release
+   for a new `v1.0.0` tag on GitHub's Releases page, without files: the workflow adds the notes and files.
 
 **Release** runs all of CI on the tag, checks that the tag, version and changelog agree, and publishes the very files that were tested:
 
@@ -36,6 +37,9 @@ tag and tag again. Once it is published, make a new version instead.
 
 - puts the script, styles, fonts and icon into one page for the download, and zips it. The same source and Node version give the same bytes;
 - gives the hosted page its security policy, manifest and sharing tags, and gives the service worker its list of files and hashes.
+
+`node scripts/build-windows.mjs` then wraps that page as a Windows app in `release-windows/`. CI builds it and plays it on Windows; its run
+page has the zip. It is not signed and is not part of a release.
 
 ## How updates reach players
 

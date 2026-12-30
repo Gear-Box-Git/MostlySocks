@@ -1,0 +1,71 @@
+// Plays the Windows app on a real Windows: unzips it, opens it, plays on by the green button, closes it, opens it again and looks for the save.
+// Usage, on Windows: node scripts/try-windows.mjs [folder with the zip] [folder for pictures]
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+import { chromium } from '@playwright/test';
+
+const from = resolve(process.argv[2] ?? 'release-windows'); const shots = resolve(process.argv[3] ?? 'windows-shots');
+const PORT = 9333; const KEY = 'mostlysocks.save';
+const ps = (script) => execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim();
+mkdirSync(shots, { recursive: true });
+const dir = mkdtempSync(join(tmpdir(), 'socks '));
+const zip = join(from, readdirSync(from).find((f) => f.endsWith('-windows.zip')) ?? 'missing.zip');
+ps(`Expand-Archive -LiteralPath '${zip}' -DestinationPath '${dir}'`);
+// A new profile folder with a space and an accent, as a person's name can have.
+const local = mkdtempSync(join(tmpdir(), 'Zoë B '));
+
+const problems = [];
+async function open() {
+  const app = spawn(join(dir, 'Mostly Socks.exe'), { stdio: 'ignore',
+    env: { ...process.env, LOCALAPPDATA: local, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` } });
+  let ended = false; const end = new Promise((ok) => { app.on('exit', (code) => { ended = true; ok(code); }); });
+  let browser;
+  for (let i = 0; !browser && i < 60; i++) {
+    assert(!ended, 'the app closed by itself');
+    browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`).catch(() => wait(500));
+  }
+  assert(browser, 'no game appeared within 30 seconds');
+  const page = browser.contexts()[0].pages()[0];
+  page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+  page.on('pageerror', (e) => problems.push(String(e)));
+  page.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) problems.push(`asked for ${r.url()}`); });
+  await page.locator('.btn-lime').first().waitFor();
+  return { app, page, end, close: async () => {
+    ps(`$p = Get-Process -Id ${app.pid}; if (-not $p.CloseMainWindow()) { throw 'no window to close' }`); // the X in the corner
+    assert.equal(await Promise.race([end, wait(15_000, 'still open')]), 0, 'the app did not close properly');
+    await browser.close().catch(() => {}); await wait(2000);
+  } };
+}
+const save = (page) => page.evaluate((k) => localStorage.getItem(k), KEY);
+
+let game = await open();
+assert.equal(ps(`(Get-Process -Id ${game.app.pid}).MainWindowTitle`), 'Mostly Socks');
+assert.match(game.page.url(), /^file:\/\/\/.*\/game\.html$/);
+await wait(1000);
+ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height;
+  [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save('${join(shots, 'desktop.png')}')`);
+const first = await save(game.page);
+for (let i = 0; i < 14; i++) {
+  await game.page.locator('.btn-lime:visible').last().click({ timeout: 6000 }).catch(() => game.page.keyboard.press('Enter'));
+  await wait(900);
+}
+await game.page.screenshot({ path: join(shots, 'playing.png') });
+const played = await save(game.page);
+const facts = (text) => { const s = JSON.parse(text); const { lint, shelf, tray } = s.runs[s.run]; return { rng: s.rng, opened: s.stats.opened, lint, shelf, tray }; };
+assert(played && Object.values(facts(played).opened).some(Boolean), `no box was opened: ${first} then ${played}`);
+const size = await game.page.evaluate(() => [innerWidth, innerHeight, document.fonts.check('20px "Titan One"')]);
+await game.close();
+
+game = await open();
+const kept = await save(game.page);
+assert(kept, 'the save was gone after closing the app');
+assert.deepEqual(facts(kept), facts(played), 'the save after reopening is not the one that was left');
+await game.page.screenshot({ path: join(shots, 'reopened.png') });
+await game.close();
+assert.deepEqual(problems, [], 'errors, or requests to somewhere else');
+rmSync(dir, { recursive: true, force: true });
+console.log(`The Windows app opens, plays, closes and keeps its save. Page ${size.join(' x ')}, WebView2 save ${played.length} characters.`);
