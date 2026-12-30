@@ -10,7 +10,9 @@ import { chromium } from '@playwright/test';
 
 const from = resolve(process.argv[2] ?? 'release-windows'); const shots = resolve(process.argv[3] ?? 'windows-shots');
 const PORT = 9333; const KEY = 'mostlysocks.save';
-const ps = (script) => execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim();
+// Windows' own PowerShell, without the module path a newer one passes on: it cannot use those modules. Any error stops the test.
+const { PSModulePath: _, ...plain } = process.env;
+const ps = (script) => execFileSync('powershell', ['-NoProfile', '-Command', `$ErrorActionPreference = 'Stop'; ${script}`], { encoding: 'utf8', env: plain }).trim();
 mkdirSync(shots, { recursive: true });
 const dir = mkdtempSync(join(tmpdir(), 'socks '));
 const zip = join(from, readdirSync(from).find((f) => f.endsWith('-windows.zip')) ?? 'missing.zip');
