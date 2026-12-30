@@ -8,6 +8,7 @@
 | `npm run sim` | Pacing, over thousands of pretend players |
 | `node scripts/check-size.mjs` | Download size against a budget |
 | `node scripts/check-release.mjs` | The release files: sums, zip contents, nothing loaded from elsewhere |
+| `node scripts/try-windows.mjs` | The Windows app, on Windows: opens, plays, closes, keeps its save |
 
 Browser tests use whatever is in `dist/` and `release/`, so build first. `npx playwright install chromium` fetches the browser. CI also runs `smoke.spec.ts` in Firefox and WebKit.
 

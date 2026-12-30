@@ -53,3 +53,55 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+  # The Windows app: built here, then the same file is played on a real Windows.
+  windows-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/build-windows.mjs
+      - run: GOOS=windows go vet -C desktop .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mostly-socks-windows
+          path: release-windows/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  windows-try:
+    needs: windows-app
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: mostly-socks-windows
+          path: release-windows
+      - run: npm ci
+      - run: node scripts/try-windows.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-pictures
+          path: windows-shots/
+          retention-days: 7

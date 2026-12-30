@@ -36,5 +36,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           pre=(); case "$GITHUB_REF_NAME" in *-*) pre=(--prerelease);; esac
-          gh release create "$GITHUB_REF_NAME" release/*.zip release/*.html release/SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Mostly Socks ${GITHUB_REF_NAME#v}" --notes-file notes.md "${pre[@]}"
+          title="Mostly Socks ${GITHUB_REF_NAME#v}"
+          # The tag can be pushed, or made by publishing a release with no files on GitHub's own page. That release then gets its notes and files here.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md "${pre[@]}"
+            gh release upload "$GITHUB_REF_NAME" release/*.zip release/*.html release/SHA256SUMS --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$GITHUB_REF_NAME" release/*.zip release/*.html release/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --title "$title" --notes-file notes.md "${pre[@]}"
+          fi
