@@ -20,6 +20,13 @@ ps(`Expand-Archive -LiteralPath '${zip}' -DestinationPath '${dir}'`);
 // A new profile folder with a space and an accent, as a person's name can have.
 const local = mkdtempSync(join(tmpdir(), 'Zoë B '));
 
+/** The whole screen, as a person at the computer would see it. A small copy goes in the log. */
+function picture(name) {
+  console.log(`picture ${name} ${ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height;
+    [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save('${join(shots, `${name}.png`)}');
+    $m=New-Object IO.MemoryStream; (New-Object Drawing.Bitmap $b,([int]($s.Width*0.7)),([int]($s.Height*0.7))).Save($m,[Drawing.Imaging.ImageFormat]::Jpeg); [Convert]::ToBase64String($m.ToArray())`)}`);
+}
+
 const problems = [];
 async function open() {
   const app = spawn(join(dir, 'Mostly Socks.exe'), { stdio: 'ignore',
@@ -30,7 +37,14 @@ async function open() {
     assert(!ended, 'the app closed by itself');
     browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`).catch(() => wait(500));
   }
-  assert(browser, 'no game appeared within 30 seconds');
+  if (!browser) {
+    picture('failed');
+    console.log(ps(`Get-Process | Where-Object MainWindowTitle | Format-List Id,ProcessName,MainWindowTitle,Responding;
+      Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq ${app.pid} -or $_.Name -like '*webview*' } | ForEach-Object { "$($_.ProcessId) < $($_.ParentProcessId) $($_.CommandLine)" };
+      Get-ChildItem -Recurse -Depth 2 -LiteralPath '${local}' | ForEach-Object FullName;
+      Get-NetTCPConnection -State Listen | Where-Object LocalPort -eq ${PORT} | Format-List LocalAddress,OwningProcess`));
+    assert.fail('no game appeared within 30 seconds');
+  }
   const page = browser.contexts()[0].pages()[0];
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
   page.on('pageerror', (e) => problems.push(String(e)));
@@ -48,8 +62,7 @@ let game = await open();
 assert.equal(ps(`(Get-Process -Id ${game.app.pid}).MainWindowTitle`), 'Mostly Socks');
 assert.match(game.page.url(), /^file:\/\/\/.*\/game\.html$/);
 await wait(1000);
-ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height;
-  [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save('${join(shots, 'desktop.png')}')`);
+picture('desktop');
 const first = await save(game.page);
 for (let i = 0; i < 14; i++) {
   await game.page.locator('.btn-lime:visible').last().click({ timeout: 6000 }).catch(() => game.page.keyboard.press('Enter'));
